@@ -1,0 +1,99 @@
+package web
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	"github.com/mehog/go-beyond-your-stack/internal/advisor"
+	"github.com/mehog/go-beyond-your-stack/internal/learning"
+	"github.com/mehog/go-beyond-your-stack/internal/store"
+)
+
+type Service struct {
+	Store    *store.Store
+	Taxonomy *learning.Taxonomy
+	Prereqs  *learning.PrerequisiteGraph
+	Advisor  advisor.Advisor
+}
+
+func (s *Service) PlanForProfile(ctx context.Context, profileID int64) (*store.DashboardState, learning.PlanResult, error) {
+	st, err := s.Store.LoadDashboard(ctx, profileID)
+	if err != nil {
+		return nil, learning.PlanResult{}, err
+	}
+	in := learning.PlanInput{
+		Taxonomy:      s.Taxonomy,
+		Prereqs:       s.Prereqs,
+		CustomNames:   st.CustomNames,
+		ProfileSkills: st.ProfileSkills,
+		Requirements:  st.Requirements,
+		Additions:     st.Additions,
+		Waivers:       st.Waivers,
+		Completions:   st.Completions,
+		PreviousKeys:  st.PreviousKeys,
+	}
+	res, err := learning.Plan(in)
+	if err != nil {
+		return st, res, err
+	}
+	return st, res, nil
+}
+
+func (s *Service) AfterMutation(ctx context.Context, profileID int64, newKeys []learning.SkillKey) error {
+	return s.Store.SaveSnapshot(ctx, profileID, newKeys)
+}
+
+func (s *Service) ProfileSummary(st *store.DashboardState) string {
+	var parts []string
+	for key, sk := range st.ProfileSkills {
+		name := s.Taxonomy.Name(key, st.CustomNames)
+		parts = append(parts, fmt.Sprintf("%s (%s, %.0fy)", name, sk.Level.Label(), sk.Years))
+	}
+	if len(parts) == 0 {
+		return "No skills recorded"
+	}
+	return strings.Join(parts, "; ")
+}
+
+func (s *Service) AllowedGraphIDs(res learning.PlanResult) map[int64]struct{} {
+	out := make(map[int64]struct{})
+	for _, step := range res.Path {
+		if step.Key.GraphID != 0 {
+			out[step.Key.GraphID] = struct{}{}
+		}
+	}
+	for _, step := range res.Gap {
+		if step.Key.GraphID != 0 {
+			out[step.Key.GraphID] = struct{}{}
+		}
+	}
+	return out
+}
+
+func (s *Service) RequestAdvice(ctx context.Context, profileID int64) (advisor.ProposalPayload, error) {
+	st, res, err := s.PlanForProfile(ctx, profileID)
+	if err != nil {
+		return advisor.ProposalPayload{}, err
+	}
+	req := advisor.Request{
+		ProfileSummary: s.ProfileSummary(st),
+		GoalText:       st.Profile.GoalText,
+		Path:           res.Path,
+		Gap:            res.Gap,
+	}
+	payload, err := s.Advisor.Advise(ctx, req)
+	if err != nil {
+		return advisor.ProposalPayload{}, err
+	}
+	payload = advisor.SanitizePayload(payload, s.AllowedGraphIDs(res))
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return advisor.ProposalPayload{}, err
+	}
+	if _, err := s.Store.SaveProposal(ctx, profileID, raw); err != nil {
+		return advisor.ProposalPayload{}, err
+	}
+	return payload, nil
+}

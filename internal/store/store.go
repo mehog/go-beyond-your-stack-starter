@@ -1,0 +1,435 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"time"
+
+	"github.com/mehog/go-beyond-your-stack/internal/learning"
+
+	_ "modernc.org/sqlite"
+)
+
+type Store struct {
+	db *sql.DB
+}
+
+func Open(path string) (*Store, error) {
+	db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)")
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1)
+	s := &Store{db: db}
+	if err := s.migrate(); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	return s, nil
+}
+
+func (s *Store) Close() error {
+	return s.db.Close()
+}
+
+func (s *Store) migrate() error {
+	if _, err := s.db.Exec(schema); err != nil {
+		return fmt.Errorf("migrate: %w", err)
+	}
+	return nil
+}
+
+type Profile struct {
+	ID                 int64
+	DisplayName        string
+	GoalType           string
+	GoalText           string
+	DailyBudgetMinutes int
+}
+
+type DashboardState struct {
+	Profile         Profile
+	ProfileSkills   map[learning.SkillKey]learning.ProfileSkill
+	Requirements    []learning.Requirement
+	Additions       []learning.Requirement
+	Waivers         map[learning.SkillKey]struct{}
+	Completions     map[learning.SkillKey]struct{}
+	CustomNames     map[int64]string
+	PreviousKeys    []learning.SkillKey
+	PendingProposal *AdvisorProposal
+}
+
+type AdvisorProposal struct {
+	ID      int64
+	Payload []byte
+	Status  string
+}
+
+func (s *Store) EnsureDemoProfile(ctx context.Context) (int64, error) {
+	var count int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM profiles`).Scan(&count); err != nil {
+		return 0, err
+	}
+	if count > 0 {
+		var id int64
+		err := s.db.QueryRowContext(ctx, `SELECT id FROM profiles ORDER BY id LIMIT 1`).Scan(&id)
+		return id, err
+	}
+	return s.seedDemo(ctx)
+}
+
+func (s *Store) seedDemo(ctx context.Context) (int64, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	res, err := tx.ExecContext(ctx, `
+		INSERT INTO profiles (display_name, goal_type, goal_text, daily_budget_minutes)
+		VALUES (?, 'project', ?, 20)`,
+		"Demo Developer",
+		"Build a production-ready Go HTTP API",
+	)
+	if err != nil {
+		return 0, err
+	}
+	pid, err := res.LastInsertId()
+	if err != nil {
+		return 0, err
+	}
+
+	type seedSkill struct {
+		graphID int64
+		level   learning.Level
+		years   float64
+	}
+	for _, sk := range []seedSkill{
+		{1, learning.LevelWorking, 4},
+		{4, learning.LevelWorking, 3},
+		{5, learning.LevelWorking, 3},
+		{233, learning.LevelLearning, 2},
+	} {
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO profile_skills (profile_id, graph_skill_id, level, years) VALUES (?, ?, ?, ?)`,
+			pid, sk.graphID, int(sk.level), sk.years,
+		); err != nil {
+			return 0, err
+		}
+	}
+
+	for _, gr := range []struct {
+		id    int64
+		level learning.Level
+	}{
+		{52, learning.LevelWorking},
+		{221, learning.LevelLearning},
+		{377, learning.LevelWorking},
+		{233, learning.LevelWorking},
+		{13, learning.LevelLearning},
+	} {
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO goal_requirements (profile_id, graph_skill_id, target_level) VALUES (?, ?, ?)`,
+			pid, gr.id, int(gr.level),
+		); err != nil {
+			return 0, err
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return pid, nil
+}
+
+func (s *Store) LoadDashboard(ctx context.Context, profileID int64) (*DashboardState, error) {
+	var p Profile
+	err := s.db.QueryRowContext(ctx, `
+		SELECT id, display_name, goal_type, goal_text, daily_budget_minutes FROM profiles WHERE id = ?`, profileID).
+		Scan(&p.ID, &p.DisplayName, &p.GoalType, &p.GoalText, &p.DailyBudgetMinutes)
+	if err != nil {
+		return nil, err
+	}
+
+	customNames, err := s.loadCustomNames(ctx, profileID)
+	if err != nil {
+		return nil, err
+	}
+	profileSkills, err := s.loadProfileSkills(ctx, profileID)
+	if err != nil {
+		return nil, err
+	}
+	reqs, err := s.loadRequirements(ctx, profileID, `goal_requirements`)
+	if err != nil {
+		return nil, err
+	}
+	adds, err := s.loadRequirements(ctx, profileID, `user_additions`)
+	if err != nil {
+		return nil, err
+	}
+	waivers, err := s.loadWaivers(ctx, profileID)
+	if err != nil {
+		return nil, err
+	}
+	completions, err := s.loadCompletions(ctx, profileID)
+	if err != nil {
+		return nil, err
+	}
+	prev, err := s.loadSnapshot(ctx, profileID)
+	if err != nil {
+		return nil, err
+	}
+	prop, err := s.loadPendingProposal(ctx, profileID)
+	if err != nil {
+		return nil, err
+	}
+
+	return &DashboardState{
+		Profile:         p,
+		ProfileSkills:   profileSkills,
+		Requirements:    reqs,
+		Additions:       adds,
+		Waivers:         waivers,
+		Completions:     completions,
+		CustomNames:     customNames,
+		PreviousKeys:    prev,
+		PendingProposal: prop,
+	}, nil
+}
+
+func (s *Store) loadCustomNames(ctx context.Context, profileID int64) (map[int64]string, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT id, display_name FROM custom_skills WHERE profile_id = ?`, profileID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make(map[int64]string)
+	for rows.Next() {
+		var id int64
+		var name string
+		if err := rows.Scan(&id, &name); err != nil {
+			return nil, err
+		}
+		out[id] = name
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) loadProfileSkills(ctx context.Context, profileID int64) (map[learning.SkillKey]learning.ProfileSkill, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT graph_skill_id, custom_skill_id, level, years FROM profile_skills WHERE profile_id = ?`, profileID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make(map[learning.SkillKey]learning.ProfileSkill)
+	for rows.Next() {
+		var graphID, customID sql.NullInt64
+		var level int
+		var years float64
+		if err := rows.Scan(&graphID, &customID, &level, &years); err != nil {
+			return nil, err
+		}
+		key := keyFromNull(graphID, customID)
+		out[key] = learning.ProfileSkill{Key: key, Level: learning.Level(level), Years: years}
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) loadRequirements(ctx context.Context, profileID int64, table string) ([]learning.Requirement, error) {
+	q := fmt.Sprintf(`SELECT graph_skill_id, custom_skill_id, target_level FROM %s WHERE profile_id = ?`, table)
+	rows, err := s.db.QueryContext(ctx, q, profileID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []learning.Requirement
+	for rows.Next() {
+		var graphID, customID sql.NullInt64
+		var level int
+		if err := rows.Scan(&graphID, &customID, &level); err != nil {
+			return nil, err
+		}
+		out = append(out, learning.Requirement{Key: keyFromNull(graphID, customID), TargetLevel: learning.Level(level)})
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) loadWaivers(ctx context.Context, profileID int64) (map[learning.SkillKey]struct{}, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT graph_skill_id, custom_skill_id FROM waivers WHERE profile_id = ?`, profileID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make(map[learning.SkillKey]struct{})
+	for rows.Next() {
+		var graphID, customID sql.NullInt64
+		if err := rows.Scan(&graphID, &customID); err != nil {
+			return nil, err
+		}
+		out[keyFromNull(graphID, customID)] = struct{}{}
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) loadCompletions(ctx context.Context, profileID int64) (map[learning.SkillKey]struct{}, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT graph_skill_id, custom_skill_id FROM completions WHERE profile_id = ?`, profileID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make(map[learning.SkillKey]struct{})
+	for rows.Next() {
+		var graphID, customID sql.NullInt64
+		if err := rows.Scan(&graphID, &customID); err != nil {
+			return nil, err
+		}
+		out[keyFromNull(graphID, customID)] = struct{}{}
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) loadSnapshot(ctx context.Context, profileID int64) ([]learning.SkillKey, error) {
+	var raw sql.NullString
+	if err := s.db.QueryRowContext(ctx, `SELECT snapshot_json FROM path_snapshots WHERE profile_id = ?`, profileID).Scan(&raw); err != nil {
+		if err == sql.ErrNoRows {
+			return nil, nil
+		}
+		return nil, err
+	}
+	if !raw.Valid {
+		return nil, nil
+	}
+	var keys []learning.SkillKey
+	if err := json.Unmarshal([]byte(raw.String), &keys); err != nil {
+		return nil, err
+	}
+	return keys, nil
+}
+
+func (s *Store) loadPendingProposal(ctx context.Context, profileID int64) (*AdvisorProposal, error) {
+	var p AdvisorProposal
+	err := s.db.QueryRowContext(ctx, `
+		SELECT id, payload_json, status FROM advisor_proposals
+		WHERE profile_id = ? AND status = 'pending' ORDER BY id DESC LIMIT 1`, profileID).
+		Scan(&p.ID, &p.Payload, &p.Status)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &p, nil
+}
+
+func keyFromNull(graphID, customID sql.NullInt64) learning.SkillKey {
+	if graphID.Valid {
+		return learning.GraphKey(graphID.Int64)
+	}
+	return learning.CustomKey(customID.Int64)
+}
+
+func (s *Store) UpdateProfile(ctx context.Context, p Profile) error {
+	_, err := s.db.ExecContext(ctx, `
+		UPDATE profiles SET display_name=?, goal_type=?, goal_text=?, daily_budget_minutes=? WHERE id=?`,
+		p.DisplayName, p.GoalType, p.GoalText, p.DailyBudgetMinutes, p.ID,
+	)
+	return err
+}
+
+func (s *Store) AddGraphRequirement(ctx context.Context, profileID, graphID int64, target learning.Level) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO user_additions (profile_id, graph_skill_id, target_level) VALUES (?, ?, ?)`,
+		profileID, graphID, int(target),
+	); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (s *Store) WaiveGraphSkill(ctx context.Context, profileID, graphID int64) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `
+		INSERT OR IGNORE INTO waivers (profile_id, graph_skill_id) VALUES (?, ?)`, profileID, graphID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (s *Store) CompleteStep(ctx context.Context, profileID int64, key learning.SkillKey) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if key.GraphID != 0 {
+		_, err = tx.ExecContext(ctx, `
+			INSERT OR REPLACE INTO completions (profile_id, graph_skill_id, completed_at) VALUES (?, ?, ?)`,
+			profileID, key.GraphID, time.Now().UTC().Format(time.RFC3339),
+		)
+	} else {
+		_, err = tx.ExecContext(ctx, `
+			INSERT OR REPLACE INTO completions (profile_id, custom_skill_id, completed_at) VALUES (?, ?, ?)`,
+			profileID, key.CustomID, time.Now().UTC().Format(time.RFC3339),
+		)
+	}
+	if err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (s *Store) SaveSnapshot(ctx context.Context, profileID int64, keys []learning.SkillKey) error {
+	raw, err := json.Marshal(keys)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.ExecContext(ctx, `
+		INSERT INTO path_snapshots (profile_id, snapshot_json) VALUES (?, ?)
+		ON CONFLICT(profile_id) DO UPDATE SET snapshot_json=excluded.snapshot_json`,
+		profileID, string(raw),
+	)
+	return err
+}
+
+func (s *Store) SaveProposal(ctx context.Context, profileID int64, payload []byte) (int64, error) {
+	res, err := s.db.ExecContext(ctx, `
+		INSERT INTO advisor_proposals (profile_id, payload_json, status) VALUES (?, ?, 'pending')`,
+		profileID, string(payload),
+	)
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+func (s *Store) ResolveProposal(ctx context.Context, proposalID int64, status string) ([]byte, error) {
+	var payload string
+	err := s.db.QueryRowContext(ctx, `SELECT payload_json FROM advisor_proposals WHERE id = ?`, proposalID).Scan(&payload)
+	if err != nil {
+		return nil, err
+	}
+	_, err = s.db.ExecContext(ctx, `UPDATE advisor_proposals SET status = ? WHERE id = ?`, status, proposalID)
+	if err != nil {
+		return nil, err
+	}
+	return []byte(payload), nil
+}
+
+func (s *Store) ApplyWaiveFromProposal(ctx context.Context, profileID int64, graphID int64) error {
+	return s.WaiveGraphSkill(ctx, profileID, graphID)
+}

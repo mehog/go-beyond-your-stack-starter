@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Go beyond your stack — learning path</title>
+    <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <h1>Learning path</h1>
+    <p class="tagline">PHP → Go (demo profile)</p>
+  </header>
+
+  <main id="main" class="layout">
+    {{if .Error}}
+    <div role="alert" class="banner banner-error" aria-live="assertive">{{.Error}}</div>
+    {{end}}
+    {{if .Status}}
+    <div role="status" class="banner banner-ok" aria-live="polite">{{.Status}}</div>
+    {{end}}
+
+    <section aria-labelledby="profile-heading" class="card">
+      <h2 id="profile-heading">Skill profile</h2>
+      <form method="post" action="/profile/save">
+        <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+        <label for="display_name">Display name</label>
+        <input id="display_name" name="display_name" value="{{.Profile.DisplayName}}" required maxlength="80">
+
+        <label for="goal_type">Goal type</label>
+        <select id="goal_type" name="goal_type">
+          <option value="role" {{if eq .Profile.GoalType "role"}}selected{{end}}>Role</option>
+          <option value="project" {{if eq .Profile.GoalType "project"}}selected{{end}}>Project</option>
+          <option value="new_stack" {{if eq .Profile.GoalType "new_stack"}}selected{{end}}>New stack</option>
+        </select>
+
+        <label for="goal_text">Goal</label>
+        <input id="goal_text" name="goal_text" value="{{.Profile.GoalText}}" required maxlength="200">
+
+        <label for="daily_budget_minutes">Daily budget (minutes)</label>
+        <input id="daily_budget_minutes" name="daily_budget_minutes" type="number" min="5" max="480" value="{{.Profile.DailyBudgetMinutes}}">
+
+        <button type="submit">Save profile</button>
+      </form>
+      <h3>Current skills</h3>
+      <ul>
+        {{range .ProfileSkills}}
+        <li>{{.Name}} — {{.Level}} ({{printf "%.0f" .Years}} years)</li>
+        {{else}}
+        <li>No skills yet.</li>
+        {{end}}
+      </ul>
+    </section>
+
+    <section aria-labelledby="gap-heading" class="card">
+      <h2 id="gap-heading">Gap analysis</h2>
+      <ul>
+        {{range .Gap}}
+        <li>
+          {{.Name}} ({{.CurrentLevel.Label}} → {{.TargetLevel.Label}})
+          <form class="inline" method="post" action="/gap/waive">
+            <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+            <input type="hidden" name="graph_skill_id" value="{{.Key.GraphID}}">
+            <button type="submit">Waive</button>
+          </form>
+        </li>
+        {{else}}
+        <li>No gaps — you're at goal for all required skills.</li>
+        {{end}}
+      </ul>
+      <form method="post" action="/gap/add">
+        <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+        <label for="graph_skill_id">Add requirement from skill graph</label>
+        <select id="graph_skill_id" name="graph_skill_id">
+          {{range .GraphPickList}}
+          <option value="{{.ID}}">{{.Name}}</option>
+          {{end}}
+        </select>
+        <button type="submit">Add to gap</button>
+      </form>
+    </section>
+
+    <section aria-labelledby="path-heading" class="card">
+      <h2 id="path-heading">Learning path</h2>
+      <p>Estimated {{.RemainingMins}} minutes remaining (~{{.DaysEstimate}} days at {{.Profile.DailyBudgetMinutes}} min/day).</p>
+      <ol>
+        {{range .Path}}
+        <li class="{{if .Completed}}done{{end}}">
+          <strong>{{.Name}}</strong> — {{.Minutes}} min
+          {{if .Prerequisites}}<span class="muted">(after {{range $i, $p := .Prerequisites}}{{if $i}}, {{end}}{{$p}}{{end}})</span>{{end}}
+          {{if not .Completed}}
+          <form class="inline" method="post" action="/path/complete">
+            <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+            <input type="hidden" name="skill_key" value="{{.Key.String}}">
+            <button type="submit">Mark done</button>
+          </form>
+          {{else}}
+          <span class="badge">Complete</span>
+          {{end}}
+        </li>
+        {{end}}
+      </ol>
+    </section>
+
+    <section aria-labelledby="progress-heading" class="card">
+      <h2 id="progress-heading">Progress check</h2>
+      {{if .NextStep}}
+      <p><strong>Next step:</strong> {{.NextStep.Name}} ({{.NextStep.Minutes}} minutes)</p>
+      {{else}}
+      <p><strong>Next step:</strong> All steps complete for the current goal.</p>
+      {{end}}
+      <h3>Path changes</h3>
+      <dl class="diff">
+        <dt>Added</dt><dd>{{if .Diff.Added}}{{range .Diff.Added}}{{.}}; {{end}}{{else}}—{{end}}</dd>
+        <dt>Dropped</dt><dd>{{if .Diff.Dropped}}{{range .Diff.Dropped}}{{.}}; {{end}}{{else}}—{{end}}</dd>
+        <dt>Moved</dt><dd>{{if .Diff.Moved}}{{range .Diff.Moved}}{{.}}; {{end}}{{else}}—{{end}}</dd>
+        <dt>Retained complete</dt><dd>{{if .Diff.RetainedComplete}}{{range .Diff.RetainedComplete}}{{.}}; {{end}}{{else}}—{{end}}</dd>
+      </dl>
+    </section>
+
+    <section aria-labelledby="advisor-heading" class="card">
+      <h2 id="advisor-heading">Agent advisor</h2>
+      <p class="muted">LLM suggests PHP→Go bridges and optional path tweaks. The deterministic path stays usable if the call fails.</p>
+      <form method="post" action="/advisor/request">
+        <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+        <button type="submit">Request advice</button>
+      </form>
+
+      {{if .PendingProposal}}
+      <article class="proposal">
+        <h3>Proposal</h3>
+        <p>{{.PendingProposal.BridgeNotes}}</p>
+        <ul>
+          {{range .PendingProposal.Proposals}}
+          <li><strong>{{.Type}}</strong> skill #{{.GraphID}} — {{.Rationale}}</li>
+          {{end}}
+        </ul>
+        <form class="inline" method="post" action="/advisor/accept">
+          <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+          <input type="hidden" name="proposal_id" value="{{$.ProposalID}}">
+          <button type="submit">Accept</button>
+        </form>
+        <form class="inline" method="post" action="/advisor/reject">
+          <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+          <input type="hidden" name="proposal_id" value="{{$.ProposalID}}">
+          <button type="submit">Reject</button>
+        </form>
+      </article>
+      {{end}}
+    </section>
+
+    <footer class="card">
+      <p class="muted">Extension: <a href="/export.md">Export path as Markdown</a></p>
+    </footer>
+  </main>
+</body>
+</html>
