@@ -176,3 +176,7 @@ li.done {
   padding-top: 1rem;
   border-top: 1px solid var(--border);
 }
+
+footer a {
+  color: var(--accent);
+}

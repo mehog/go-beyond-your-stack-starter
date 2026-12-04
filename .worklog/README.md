@@ -21,7 +21,7 @@
 - **Choice:** Re-initialize git locally and preserve only post-kick-off commits.
 - **Why:** Lower disqualification risk while keeping decision-linked history going forward.
 - **Agent's role:** Agent removed `.git`, implemented the app, and will tag decision trailers per commit.
-- **Commits:** *(fill on push)*
+- **Commits:** `7e452e0`
 - **Looking back:** Same choice; confirm with organizers if the GitHub remote name should change.
 
 ### D2. Server-rendered Go plus SQLite
@@ -33,7 +33,7 @@
 - **Choice:** Single binary, embedded templates, `modernc.org/sqlite` (no CGO).
 - **Why:** Fastest path to a polished 3-minute demo and straightforward judge setup.
 - **Agent's role:** Scaffolded packages and CI checks.
-- **Commits:** *(fill on push)*
+- **Commits:** `7e452e0`
 - **Looking back:** Same; might add HTMX later for smaller diffs.
 
 ### D3. Explicit goal requirements
@@ -45,7 +45,7 @@
 - **Choice:** Typed goals with stored `goal_requirements` rows (demo: Go HTTP API skills).
 - **Why:** Core capabilities must work with the model off.
 - **Agent's role:** Implemented schema, seed data, and planner inputs.
-- **Commits:** *(fill on push)*
+- **Commits:** `7e452e0`
 - **Looking back:** Same; could add more templates with time.
 
 ### D4. Taxonomy vs prerequisite graph
@@ -57,7 +57,7 @@
 - **Choice:** Small explicit prerequisite edges (e.g. API → REST API).
 - **Why:** Matches kit spec and keeps ordering testable.
 - **Agent's role:** Built `DefaultPrerequisites` and validation.
-- **Commits:** *(fill on push)*
+- **Commits:** `7e452e0`
 - **Looking back:** Same; edges could move to data file.
 
 ### D5. Path-change diff semantics
@@ -69,7 +69,7 @@
 - **Choice:** Store previous path keys; diff categories on each recalculation.
 - **Why:** Clear “progress check” story in the UI.
 - **Agent's role:** Planner diff + snapshot persistence.
-- **Commits:** *(fill on push)*
+- **Commits:** `7e452e0`
 - **Looking back:** Same.
 
 ### D6. Constrained LLM advisor and 503 demo failure
@@ -81,7 +81,7 @@
 - **Choice:** OpenAI-compatible client with JSON validation; `ADVISOR_MODE=demo_fail` hits local `/v1/chat/completions` → 503.
 - **Why:** Shows production adapter behavior without depending on an outage.
 - **Agent's role:** `internal/advisor` + handler tests.
-- **Commits:** *(fill on push)*
+- **Commits:** `7e452e0`
 - **Looking back:** Same; could add retry backoff in UI.
 
 ## Anything else
