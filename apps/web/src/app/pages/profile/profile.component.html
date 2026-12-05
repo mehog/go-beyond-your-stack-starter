@@ -4,48 +4,135 @@
     <mat-spinner diameter="40"></mat-spinner>
   } @else {
     @if (dashboard.data(); as d) {
-    <app-plan-error [message]="d.planError ?? ''"></app-plan-error>
-    <mat-card appearance="outlined">
-      <mat-card-content>
-        <form [formGroup]="form" (ngSubmit)="save()">
-          <mat-form-field appearance="outline" class="full-width">
-            <mat-label>Display name</mat-label>
-            <input matInput formControlName="displayName" />
-          </mat-form-field>
-          <mat-form-field appearance="outline" class="full-width">
-            <mat-label>Goal type</mat-label>
-            <mat-select formControlName="goalType">
-              @for (gt of meta.meta()?.goalTypes ?? []; track gt.value) {
-                <mat-option [value]="gt.value">{{ gt.label }}</mat-option>
+      <app-plan-error [message]="d.planError ?? ''"></app-plan-error>
+      <mat-card appearance="outlined" class="section-card">
+        <mat-card-content>
+          <form [formGroup]="form" (ngSubmit)="save()">
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>Display name</mat-label>
+              <input matInput formControlName="displayName" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>Goal type</mat-label>
+              <mat-select formControlName="goalType">
+                @for (gt of meta.meta()?.goalTypes ?? []; track gt.value) {
+                  <mat-option [value]="gt.value">{{ gt.label }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>Goal</mat-label>
+              <input matInput formControlName="goalText" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>Daily budget (minutes)</mat-label>
+              <input matInput type="number" formControlName="dailyBudgetMinutes" />
+            </mat-form-field>
+            <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid">
+              Save profile
+            </button>
+          </form>
+        </mat-card-content>
+      </mat-card>
+
+      <mat-card appearance="outlined" class="section-card">
+        <mat-card-header class="gap-card-header">
+          <mat-card-title>Current skills</mat-card-title>
+          <mat-card-subtitle>
+            Your proficiency today — updates here change gap analysis and your learning path.
+          </mat-card-subtitle>
+        </mat-card-header>
+        <mat-card-content>
+          @if (d.profileSkills.length === 0) {
+            <p class="muted">No skills recorded.</p>
+          } @else {
+            <div class="skill-rows">
+              @for (sk of d.profileSkills; track sk.skillKey ?? sk.name) {
+                @if (sk.graphSkillId) {
+                  <div class="skill-row">
+                    <span class="skill-name">{{ sk.name }}</span>
+                    <mat-form-field appearance="outline" class="skill-level">
+                      <mat-label>Level</mat-label>
+                      <mat-select
+                        #levelSelect
+                        [value]="levelValue(sk.level)"
+                        [disabled]="savingSkillId() === sk.graphSkillId"
+                      >
+                        @for (opt of levelOptions; track opt.value) {
+                          <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
+                        }
+                      </mat-select>
+                    </mat-form-field>
+                    <mat-form-field appearance="outline" class="skill-years">
+                      <mat-label>Years</mat-label>
+                      <input
+                        matInput
+                        type="number"
+                        min="0"
+                        max="60"
+                        step="0.5"
+                        #yearsInput
+                        [value]="sk.years"
+                        [disabled]="savingSkillId() === sk.graphSkillId"
+                      />
+                    </mat-form-field>
+                    <button
+                      mat-flat-button
+                      color="primary"
+                      type="button"
+                      class="skill-save"
+                      [disabled]="savingSkillId() === sk.graphSkillId"
+                      (click)="
+                        saveSkill(
+                          sk,
+                          levelSelect.value,
+                          +yearsInput.value
+                        )
+                      "
+                    >
+                      Save
+                    </button>
+                    <button
+                      mat-stroked-button
+                      type="button"
+                      class="skill-remove"
+                      [disabled]="savingSkillId() === sk.graphSkillId"
+                      (click)="removeSkill(sk)"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                } @else {
+                  <div class="skill-row skill-row--readonly">
+                    <span class="skill-name">{{ sk.name }}</span>
+                    <span class="muted">{{ sk.level }} ({{ sk.years }} years)</span>
+                  </div>
+                }
               }
-            </mat-select>
-          </mat-form-field>
-          <mat-form-field appearance="outline" class="full-width">
-            <mat-label>Goal</mat-label>
-            <input matInput formControlName="goalText" />
-          </mat-form-field>
-          <mat-form-field appearance="outline" class="full-width">
-            <mat-label>Daily budget (minutes)</mat-label>
-            <input matInput type="number" formControlName="dailyBudgetMinutes" />
-          </mat-form-field>
-          <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid">Save</button>
-        </form>
-      </mat-card-content>
-    </mat-card>
-    <mat-card appearance="outlined" class="skills-card">
-      <mat-card-header><mat-card-title>Current skills</mat-card-title></mat-card-header>
-      <mat-card-content>
-        <mat-list>
-          @for (sk of d.profileSkills; track sk.name) {
-            <mat-list-item
-              >{{ sk.name }} — {{ sk.level }} ({{ sk.years | number: '1.0-0' }} years)</mat-list-item
-            >
-          } @empty {
-            <mat-list-item>No skills recorded.</mat-list-item>
+            </div>
           }
-        </mat-list>
-      </mat-card-content>
-    </mat-card>
+
+          <div class="add-skill">
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>Add a skill you already have</mat-label>
+              <input
+                matInput
+                [formControl]="addSkillSearch"
+                [matAutocomplete]="skillAuto"
+                placeholder="Search graph skills…"
+              />
+              <mat-autocomplete
+                #skillAuto="matAutocomplete"
+                (optionSelected)="addSkill($event.option.value)"
+              >
+                @for (sk of addableSkills(); track sk.id) {
+                  <mat-option [value]="sk.id">{{ sk.name }}</mat-option>
+                }
+              </mat-autocomplete>
+            </mat-form-field>
+          </div>
+        </mat-card-content>
+      </mat-card>
     }
   }
 </div>

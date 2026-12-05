@@ -1,6 +1,5 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { MatCardModule } from '@angular/material/card';
-import { MatListModule } from '@angular/material/list';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -15,13 +14,13 @@ import { PlanErrorComponent } from '../../shared/plan-error.component';
   standalone: true,
   imports: [
     MatCardModule,
-    MatListModule,
     MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
     PlanErrorComponent,
   ],
   templateUrl: './path.component.html',
+  styleUrl: './path.component.scss',
 })
 export class PathComponent implements OnInit {
   private readonly api = inject(ApiClient);

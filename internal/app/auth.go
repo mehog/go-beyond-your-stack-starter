@@ -58,3 +58,10 @@ func (a *API) LoginAccount(ctx context.Context, rawEmail string) (string, error)
 	}
 	return email, nil
 }
+
+func (a *API) DemoLoginAccount(ctx context.Context) (string, error) {
+	if err := a.Service.Store.EnsureDemoAccount(ctx); err != nil {
+		return "", err
+	}
+	return store.DemoAccountEmail, nil
+}

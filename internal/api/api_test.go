@@ -126,6 +126,17 @@ func TestAuthRegisterLogin(t *testing.T) {
 	}
 }
 
+func TestAuthDemo(t *testing.T) {
+	handler, _ := testAPI(t)
+	rr := postJSON(t, handler, http.MethodPost, "/api/v1/auth/demo", `{}`)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("demo login status %d %s", rr.Code, rr.Body.String())
+	}
+	if !strings.Contains(rr.Body.String(), "demo@demo.com") {
+		t.Fatalf("expected demo email in %s", rr.Body.String())
+	}
+}
+
 func TestAuthRegisterClearedOnDemoReset(t *testing.T) {
 	apiApp := testAPIApp(t)
 	apiApp.DemoResetEnabled = true

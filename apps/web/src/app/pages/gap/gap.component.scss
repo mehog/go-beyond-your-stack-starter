@@ -2,6 +2,10 @@
   margin-bottom: 1rem;
 }
 
+.gap-card-header {
+  margin-bottom: 1.25rem;
+}
+
 .pick-chips {
   display: block;
   margin-bottom: 0.75rem;
@@ -24,12 +28,89 @@
   }
 }
 
+.add-goal-btn {
+  margin-top: 0.25rem;
+  align-self: center;
+}
+
 mat-chip {
   cursor: pointer;
 }
 
-.skip-note {
-  font-size: 0.85rem;
-  opacity: 0.85;
-  font-style: italic;
+.empty-gap {
+  margin: 0;
+  color: rgba(0, 0, 0, 0.65);
+}
+
+.gap-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.gap-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding: 0.85rem 0;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+
+  &:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+
+  &:first-child {
+    padding-top: 0;
+  }
+}
+
+.gap-main {
+  flex: 1 1 12rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.gap-name {
+  font-weight: 500;
+  font-size: 1rem;
+}
+
+.level-pill {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  padding: 0.35rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(25, 118, 210, 0.08);
+  color: rgba(0, 0, 0, 0.78);
+}
+
+.gap-action {
+  flex: 0 0 auto;
+  align-self: center;
+  min-width: 5.5rem;
+}
+
+.required-by {
+  font-size: 0.75rem;
+  line-height: 1.2;
+  color: rgba(0, 0, 0, 0.55);
+  padding-left: 0.1rem;
+}
+
+@media (max-width: 600px) {
+  .gap-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .gap-action {
+    align-self: flex-start;
+  }
 }

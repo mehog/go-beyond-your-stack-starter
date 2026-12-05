@@ -4,28 +4,43 @@
     <mat-spinner diameter="40"></mat-spinner>
   } @else {
     @if (dashboard.data(); as d) {
-    <app-plan-error [message]="d.planError ?? ''"></app-plan-error>
-    <p class="muted">~{{ d.remainingMinutes }} minutes remaining (~{{ d.daysEstimate }} days at {{ d.profile.dailyBudgetMinutes }} min/day).</p>
-    <mat-card appearance="outlined">
-      <mat-card-content>
-        <mat-list>
-          @for (step of d.path; track step.skillKey) {
-            <mat-list-item>
-              @if (step.completed) {
-                <mat-icon matListItemIcon color="primary">check_circle</mat-icon>
-              } @else {
-                <mat-icon matListItemIcon>radio_button_unchecked</mat-icon>
-              }
-              <span matListItemTitle>{{ step.name }}</span>
-              <span matListItemLine>{{ step.minutes }} min</span>
-              @if (!step.completed) {
-                <button mat-stroked-button matListItemMeta type="button" (click)="complete(step)">Mark done</button>
-              }
-            </mat-list-item>
-          }
-        </mat-list>
-      </mat-card-content>
-    </mat-card>
+      <app-plan-error [message]="d.planError ?? ''"></app-plan-error>
+      <p class="muted">
+        ~{{ d.remainingMinutes }} minutes remaining (~{{ d.daysEstimate }} days at
+        {{ d.profile.dailyBudgetMinutes }} min/day).
+      </p>
+      <mat-card appearance="outlined" class="path-card">
+        <mat-card-content>
+          <ol class="path-steps">
+            @for (step of d.path; track step.skillKey) {
+              <li class="path-step" [class.path-step--done]="step.completed">
+                <span class="path-status" aria-hidden="true">
+                  @if (step.completed) {
+                    <mat-icon color="primary">check_circle</mat-icon>
+                  } @else {
+                    <mat-icon>radio_button_unchecked</mat-icon>
+                  }
+                </span>
+                <div class="path-main">
+                  <span class="path-name">{{ step.name }}</span>
+                  <span class="path-meta">{{ step.minutes }} min</span>
+                </div>
+                @if (!step.completed) {
+                  <button
+                    mat-flat-button
+                    color="primary"
+                    type="button"
+                    class="path-mark-done"
+                    (click)="complete(step)"
+                  >
+                    Mark done
+                  </button>
+                }
+              </li>
+            }
+          </ol>
+        </mat-card-content>
+      </mat-card>
     }
   }
 </div>

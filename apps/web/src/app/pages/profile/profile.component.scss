@@ -1,0 +1,64 @@
+.section-card {
+  margin-bottom: 1rem;
+}
+
+.gap-card-header {
+  margin-bottom: 1.25rem;
+}
+
+.skill-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.skill-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem 0.75rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+
+  &:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+}
+
+.skill-row--readonly {
+  align-items: center;
+}
+
+.skill-name {
+  flex: 1 1 8rem;
+  font-weight: 500;
+  padding-top: 0.5rem;
+  min-width: 6rem;
+}
+
+.skill-level {
+  flex: 1 1 8rem;
+  min-width: 7rem;
+}
+
+.skill-years {
+  width: 5.5rem;
+}
+
+.skill-save,
+.skill-remove {
+  margin-top: 0.25rem;
+}
+
+.add-skill {
+  margin-top: 0.5rem;
+}
+
+@media (max-width: 600px) {
+  .skill-save,
+  .skill-remove {
+    flex: 1 1 45%;
+  }
+}

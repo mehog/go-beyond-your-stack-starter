@@ -9,6 +9,15 @@
       <button mat-flat-button color="primary" type="button" class="cta" (click)="start()">
         Get started
       </button>
+      <button
+        mat-stroked-button
+        type="button"
+        class="cta demo-cta"
+        [disabled]="submitting()"
+        (click)="useDemoAccount()"
+      >
+        Use demo account
+      </button>
       <p class="alt">
         Already have an account?
         <a routerLink="/login">Log in</a>
@@ -100,7 +109,7 @@
               <input
                 matInput
                 formControlName="goalText"
-                placeholder="e.g. Ship a Go HTTP API for my side project"
+                [placeholder]="goalPlaceholder()"
               />
             </mat-form-field>
             <div class="footer-actions">

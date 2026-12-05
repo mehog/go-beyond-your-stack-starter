@@ -12,7 +12,15 @@ export interface Profile {
 }
 
 export interface SkillRow {
+  skillKey?: string;
+  graphSkillId?: number;
   name: string;
+  level: string;
+  years: number;
+}
+
+export interface ProfileSkillUpdate {
+  graphSkillId: number;
   level: string;
   years: number;
 }
@@ -79,4 +87,6 @@ export interface ProfileUpdate {
   goalType: string;
   goalText: string;
   dailyBudgetMinutes: number;
+  /** Set on welcome finish only; applies deterministic goal_requirements for goalType. */
+  applyGoalTemplate?: boolean;
 }

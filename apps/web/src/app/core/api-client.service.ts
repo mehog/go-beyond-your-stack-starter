@@ -2,7 +2,13 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { ApiEnvelope, Dashboard, Meta, ProfileUpdate } from '../models/api';
+import {
+  ApiEnvelope,
+  Dashboard,
+  Meta,
+  ProfileSkillUpdate,
+  ProfileUpdate,
+} from '../models/api';
 
 @Injectable({ providedIn: 'root' })
 export class ApiClient {
@@ -137,6 +143,41 @@ export class ApiClient {
 
   async authLogin(email: string): Promise<{ email: string }> {
     return this.authRequest(`${environment.apiBase}/auth/login`, email);
+  }
+
+  async authDemo(): Promise<{ email: string }> {
+    return this.data(
+      firstValueFrom(
+        this.http.post<ApiEnvelope<{ email: string }>>(
+          `${environment.apiBase}/auth/demo`,
+          {},
+          { withCredentials: true },
+        ),
+      ),
+    );
+  }
+
+  upsertProfileSkill(body: ProfileSkillUpdate): Promise<void> {
+    return this.data(
+      firstValueFrom(
+        this.http.put<ApiEnvelope<{ status: string }>>(
+          `${environment.apiBase}/profile/skills`,
+          body,
+          { withCredentials: true },
+        ),
+      ),
+    ).then(() => undefined);
+  }
+
+  deleteProfileSkill(graphSkillId: number): Promise<void> {
+    return this.data(
+      firstValueFrom(
+        this.http.delete<ApiEnvelope<{ status: string }>>(
+          `${environment.apiBase}/profile/skills`,
+          { withCredentials: true, body: { graphSkillId } },
+        ),
+      ),
+    ).then(() => undefined);
   }
 
   private async authRequest(url: string, email: string): Promise<{ email: string }> {

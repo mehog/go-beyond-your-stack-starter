@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/mehog/go-beyond-your-stack/internal/advisor"
@@ -16,6 +17,7 @@ type ProfileUpdate struct {
 	GoalType           string `json:"goalType"`
 	GoalText           string `json:"goalText"`
 	DailyBudgetMinutes int    `json:"dailyBudgetMinutes"`
+	ApplyGoalTemplate  bool   `json:"applyGoalTemplate"`
 }
 
 func ParseGoalType(raw string) (string, bool) {
@@ -45,7 +47,24 @@ func (a *API) UpdateProfile(ctx context.Context, in ProfileUpdate) error {
 	if _, ok := ParseGoalType(p.GoalType); !ok {
 		return errors.New("invalid goal type")
 	}
-	return a.Service.Store.UpdateProfile(ctx, p)
+	if err := a.Service.Store.UpdateProfile(ctx, p); err != nil {
+		return err
+	}
+	if !in.ApplyGoalTemplate {
+		return nil
+	}
+	reqs, ok := learning.GoalTemplateRequirements(p.GoalType)
+	if !ok {
+		return errors.New("invalid goal type")
+	}
+	if err := a.Service.Store.ReplaceGoalRequirements(ctx, a.ProfileID, reqs); err != nil {
+		return err
+	}
+	_, res, err := a.Service.PlanForProfile(ctx, a.ProfileID)
+	if err != nil {
+		return err
+	}
+	return a.Service.AfterMutation(ctx, a.ProfileID, KeysFromSteps(res.Path))
 }
 
 type GapRequirementInput struct {
@@ -93,6 +112,56 @@ func (a *API) WaiveGapSkill(ctx context.Context, graphSkillID int64) error {
 		return err
 	}
 	if err := a.Service.Store.WaiveGraphSkill(ctx, a.ProfileID, graphSkillID); err != nil {
+		return err
+	}
+	a.maybeSnapshot(ctx)
+	return nil
+}
+
+type ProfileSkillInput struct {
+	GraphSkillID int64   `json:"graphSkillId"`
+	Level        string  `json:"level"`
+	Years        float64 `json:"years"`
+}
+
+func parseProfileLevel(raw string) (learning.Level, error) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "none":
+		return learning.LevelNone, nil
+	case "learning":
+		return learning.LevelLearning, nil
+	case "working":
+		return learning.LevelWorking, nil
+	case "strong":
+		return learning.LevelStrong, nil
+	default:
+		return 0, fmt.Errorf("invalid level")
+	}
+}
+
+func (a *API) UpsertProfileSkill(ctx context.Context, in ProfileSkillInput) error {
+	if in.GraphSkillID == 0 {
+		return errors.New("graphSkillId required")
+	}
+	if _, ok := a.Service.Taxonomy.ByID[in.GraphSkillID]; !ok {
+		return errors.New("unknown graph skill")
+	}
+	level, err := parseProfileLevel(in.Level)
+	if err != nil {
+		return err
+	}
+	if err := a.Service.Store.UpsertProfileGraphSkill(ctx, a.ProfileID, in.GraphSkillID, level, in.Years); err != nil {
+		return err
+	}
+	a.maybeSnapshot(ctx)
+	return nil
+}
+
+func (a *API) DeleteProfileSkill(ctx context.Context, graphSkillID int64) error {
+	if graphSkillID == 0 {
+		return errors.New("graphSkillId required")
+	}
+	if err := a.Service.Store.DeleteProfileGraphSkill(ctx, a.ProfileID, graphSkillID); err != nil {
 		return err
 	}
 	a.maybeSnapshot(ctx)

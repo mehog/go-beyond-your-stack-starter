@@ -46,7 +46,7 @@
 - **Why:** Core capabilities must work with the model off.
 - **Agent's role:** Implemented schema, seed data, and planner inputs.
 - **Commits:** `7e452e0`
-- **Looking back:** Same; could add more templates with time.
+- **Looking back:** Role, project, and new_stack templates in `internal/learning/goal_templates.go`; welcome finish applies the chosen template once (`applyGoalTemplate`); Profile saves later only change labels.
 
 ### D4. Taxonomy vs prerequisite graph
 
@@ -118,7 +118,7 @@
 - **Why:** Clear first-run UX and illusion of accounts without session complexity; skills/gap/path still use single demo data.
 - **Agent's role:** `internal/store/accounts.go`, handlers, Angular welcome/login/guards, shell logout.
 - **Commits:** (tag with `Decision: D9` when committing)
-- **Looking back:** Login cannot restore profile fields from server—by design.
+- **Looking back:** Login cannot restore profile fields from server—by design. `demo@demo.com` shortcut (`POST /api/v1/auth/demo`) on welcome/login; current graph skills editable via `PUT/DELETE /api/v1/profile/skills`.
 
 ### D10. Honor accepted advisor path order
 

@@ -19,6 +19,8 @@ func (s *Server) Mount(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/dashboard", s.handleDashboard)
 	mux.HandleFunc("GET /api/v1/export/markdown", s.handleExportMarkdown)
 	mux.HandleFunc("PUT /api/v1/profile", s.handleProfileUpdate)
+	mux.HandleFunc("PUT /api/v1/profile/skills", s.handleProfileSkillUpsert)
+	mux.HandleFunc("DELETE /api/v1/profile/skills", s.handleProfileSkillDelete)
 	mux.HandleFunc("POST /api/v1/gap/requirements", s.handleGapAdd)
 	mux.HandleFunc("POST /api/v1/gap/waivers", s.handleGapWaive)
 	mux.HandleFunc("POST /api/v1/path/complete", s.handleComplete)
@@ -28,6 +30,7 @@ func (s *Server) Mount(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/demo/reset", s.handleDemoReset)
 	mux.HandleFunc("POST /api/v1/auth/register", s.handleAuthRegister)
 	mux.HandleFunc("POST /api/v1/auth/login", s.handleAuthLogin)
+	mux.HandleFunc("POST /api/v1/auth/demo", s.handleAuthDemo)
 	mux.HandleFunc("GET /demo/advisor-fail", func(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusServiceUnavailable, "demo failure")
 	})

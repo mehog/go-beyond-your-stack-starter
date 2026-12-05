@@ -59,4 +59,20 @@ export class LoginComponent {
       })
       .finally(() => this.submitting.set(false));
   }
+
+  useDemoAccount(): void {
+    if (this.submitting()) {
+      return;
+    }
+    this.error.set('');
+    this.submitting.set(true);
+    this.api
+      .authDemo()
+      .then((res) => {
+        this.account.save({ email: res.email });
+        return this.router.navigate(['/']);
+      })
+      .catch((e: Error) => this.error.set(e.message || 'Demo login failed'))
+      .finally(() => this.submitting.set(false));
+  }
 }

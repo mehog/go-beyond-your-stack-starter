@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"sort"
 	"strings"
 
 	"github.com/mehog/go-beyond-your-stack/internal/advisor"
@@ -19,9 +20,11 @@ type ProfileDTO struct {
 }
 
 type SkillRowDTO struct {
-	Name  string  `json:"name"`
-	Level string  `json:"level"`
-	Years float64 `json:"years"`
+	SkillKey     string  `json:"skillKey,omitempty"`
+	GraphSkillID int64   `json:"graphSkillId,omitempty"`
+	Name         string  `json:"name"`
+	Level        string  `json:"level"`
+	Years        float64 `json:"years"`
 }
 
 type PathStepDTO struct {
@@ -70,12 +73,30 @@ func (a *API) LoadDashboard(ctx context.Context, profileID int64) (DashboardDTO,
 		Profile:          profileFromStore(st.Profile),
 		DemoResetEnabled: a.DemoResetEnabled,
 	}
-	for key, sk := range st.ProfileSkills {
-		out.ProfileSkills = append(out.ProfileSkills, SkillRowDTO{
-			Name:  a.Service.Taxonomy.Name(key, st.CustomNames),
-			Level: sk.Level.Label(),
-			Years: sk.Years,
-		})
+	keys := make([]learning.SkillKey, 0, len(st.ProfileSkills))
+	for key := range st.ProfileSkills {
+		keys = append(keys, key)
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		ni := a.Service.Taxonomy.Name(keys[i], st.CustomNames)
+		nj := a.Service.Taxonomy.Name(keys[j], st.CustomNames)
+		if ni == nj {
+			return keys[i].String() < keys[j].String()
+		}
+		return ni < nj
+	})
+	for _, key := range keys {
+		sk := st.ProfileSkills[key]
+		row := SkillRowDTO{
+			SkillKey: key.String(),
+			Name:     a.Service.Taxonomy.Name(key, st.CustomNames),
+			Level:    sk.Level.Label(),
+			Years:    sk.Years,
+		}
+		if key.GraphID != 0 {
+			row.GraphSkillID = key.GraphID
+		}
+		out.ProfileSkills = append(out.ProfileSkills, row)
 	}
 	if st.PendingProposal != nil {
 		out.ProposalID = st.PendingProposal.ID

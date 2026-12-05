@@ -39,7 +39,7 @@ func (s *Store) migrate() error {
 		return fmt.Errorf("migrate: %w", err)
 	}
 	_, _ = s.db.Exec(`ALTER TABLE path_snapshots ADD COLUMN previous_json TEXT`)
-	return nil
+	return s.EnsureDemoAccount(context.Background())
 }
 
 type Profile struct {
@@ -155,24 +155,45 @@ func seedDemoTx(ctx context.Context, tx *sql.Tx) (int64, error) {
 		}
 	}
 
-	for _, gr := range []struct {
-		id    int64
-		level learning.Level
-	}{
-		{52, learning.LevelWorking},
-		{221, learning.LevelLearning},
-		{377, learning.LevelWorking},
-		{233, learning.LevelWorking},
-		{13, learning.LevelLearning},
-	} {
-		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO goal_requirements (profile_id, graph_skill_id, target_level) VALUES (?, ?, ?)`,
-			pid, gr.id, int(gr.level),
-		); err != nil {
-			return 0, err
-		}
+	reqs, _ := learning.GoalTemplateRequirements("project")
+	if err := insertGoalRequirementsTx(ctx, tx, pid, reqs); err != nil {
+		return 0, err
+	}
+	if err := ensureDemoAccountTx(ctx, tx); err != nil {
+		return 0, err
 	}
 	return pid, nil
+}
+
+func insertGoalRequirementsTx(ctx context.Context, tx *sql.Tx, profileID int64, reqs []learning.Requirement) error {
+	for _, gr := range reqs {
+		if gr.Key.GraphID == 0 {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO goal_requirements (profile_id, graph_skill_id, target_level) VALUES (?, ?, ?)`,
+			profileID, gr.Key.GraphID, int(gr.TargetLevel),
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ReplaceGoalRequirements replaces all goal_requirements rows for a profile.
+func (s *Store) ReplaceGoalRequirements(ctx context.Context, profileID int64, reqs []learning.Requirement) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM goal_requirements WHERE profile_id = ?`, profileID); err != nil {
+		return err
+	}
+	if err := insertGoalRequirementsTx(ctx, tx, profileID, reqs); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *Store) LoadDashboard(ctx context.Context, profileID int64) (*DashboardState, error) {

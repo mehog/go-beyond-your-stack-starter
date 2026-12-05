@@ -26,6 +26,15 @@
             Log in
           }
         </button>
+        <button
+          mat-stroked-button
+          type="button"
+          class="full-width demo-cta"
+          [disabled]="submitting()"
+          (click)="useDemoAccount()"
+        >
+          Use demo account
+        </button>
       </form>
     </mat-card-content>
     <mat-card-actions align="end">

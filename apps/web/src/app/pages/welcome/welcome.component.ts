@@ -119,6 +119,22 @@ export class WelcomeComponent implements OnInit {
     this.step.set(6);
   }
 
+  useDemoAccount(): void {
+    if (this.submitting()) {
+      return;
+    }
+    this.registerError.set('');
+    this.submitting.set(true);
+    this.api
+      .authDemo()
+      .then((res) => {
+        this.account.save({ email: res.email });
+        return this.router.navigate(['/']);
+      })
+      .catch((e: Error) => this.registerError.set(e.message || 'Demo login failed'))
+      .finally(() => this.submitting.set(false));
+  }
+
   finish(): void {
     if (this.emailForm.invalid || this.submitting()) {
       return;
@@ -131,6 +147,7 @@ export class WelcomeComponent implements OnInit {
       goalType: this.goalType,
       goalText: this.goalTextForm.controls.goalText.value.trim(),
       dailyBudgetMinutes: this.budgetForm.controls.dailyBudgetMinutes.value,
+      applyGoalTemplate: true,
     };
     this.api
       .authRegister(email)
@@ -154,5 +171,17 @@ export class WelcomeComponent implements OnInit {
   goalLabel(): string {
     const gt = this.meta.meta()?.goalTypes?.find((g) => g.value === this.goalType);
     return gt?.label ?? this.goalType;
+  }
+
+  goalPlaceholder(): string {
+    switch (this.goalType) {
+      case 'role':
+        return 'e.g. Staff backend engineer on a product API team';
+      case 'new_stack':
+        return 'e.g. Add GraphQL and Kubernetes outside my Laravel comfort zone';
+      case 'project':
+      default:
+        return 'e.g. Ship a Go HTTP API for my side project';
+    }
   }
 }

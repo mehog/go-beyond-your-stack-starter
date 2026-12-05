@@ -30,6 +30,36 @@ func (s *Server) handleProfileUpdate(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "profile-saved"})
 }
 
+func (s *Server) handleProfileSkillUpsert(w http.ResponseWriter, r *http.Request) {
+	var body app.ProfileSkillInput
+	if err := decodeJSON(r, &body); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := s.App.UpsertProfileSkill(r.Context(), body); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "profile-skill-saved"})
+}
+
+type profileSkillDeleteBody struct {
+	GraphSkillID int64 `json:"graphSkillId"`
+}
+
+func (s *Server) handleProfileSkillDelete(w http.ResponseWriter, r *http.Request) {
+	var body profileSkillDeleteBody
+	if err := decodeJSON(r, &body); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := s.App.DeleteProfileSkill(r.Context(), body.GraphSkillID); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "profile-skill-removed"})
+}
+
 type gapRequirementBody struct {
 	GraphSkillID    int64  `json:"graphSkillId"`
 	CustomSkillName string `json:"customSkillName"`

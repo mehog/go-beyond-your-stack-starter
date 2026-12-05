@@ -46,3 +46,12 @@ func (s *Server) handleAuthLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"email": email})
 }
+
+func (s *Server) handleAuthDemo(w http.ResponseWriter, r *http.Request) {
+	email, err := s.App.DemoLoginAccount(r.Context())
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"email": email})
+}
