@@ -1,0 +1,83 @@
+.panel {
+  max-width: 720px;
+}
+
+.panel-header h1 {
+  margin: 0 0 0.25rem;
+}
+
+.muted {
+  color: #64748b;
+}
+
+.add-picks {
+  margin-bottom: 1.25rem;
+}
+
+.add-picks h2 {
+  font-size: 1rem;
+  margin: 0 0 0.5rem;
+}
+
+.pick-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.pick-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px dashed #cbd5e1;
+  border-radius: 6px;
+  background: #f8fafc;
+}
+
+.gap-list {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.gap-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.banner {
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  margin: 0.75rem 0;
+}
+
+.banner-error {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.banner-warn {
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+button {
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  border-radius: 6px;
+  padding: 0.35rem 0.75rem;
+  cursor: pointer;
+}

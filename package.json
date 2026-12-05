@@ -1,0 +1,9 @@
+{
+  "name": "go-beyond-your-stack",
+  "private": true,
+  "scripts": {
+    "dev:api": "go run ./cmd/server",
+    "dev:web": "npm run start --prefix apps/web",
+    "build:web": "npm run build --prefix apps/web"
+  }
+}

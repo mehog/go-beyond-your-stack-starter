@@ -1,0 +1,134 @@
+package api
+
+import (
+	"net/http"
+
+	"github.com/mehog/go-beyond-your-stack/internal/app"
+)
+
+func (s *Server) handleExportMarkdown(w http.ResponseWriter, r *http.Request) {
+	md, err := s.App.ExportMarkdown(r.Context())
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte(md))
+}
+
+func (s *Server) handleProfileUpdate(w http.ResponseWriter, r *http.Request) {
+	var body app.ProfileUpdate
+	if err := decodeJSON(r, &body); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := s.App.UpdateProfile(r.Context(), body); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "profile-saved"})
+}
+
+type gapRequirementBody struct {
+	GraphSkillID int64 `json:"graphSkillId"`
+}
+
+func (s *Server) handleGapAdd(w http.ResponseWriter, r *http.Request) {
+	var body gapRequirementBody
+	if err := decodeJSON(r, &body); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := s.App.AddGapRequirement(r.Context(), body.GraphSkillID); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "gap-updated"})
+}
+
+type gapWaiveBody struct {
+	GraphSkillID int64 `json:"graphSkillId"`
+}
+
+func (s *Server) handleGapWaive(w http.ResponseWriter, r *http.Request) {
+	var body gapWaiveBody
+	if err := decodeJSON(r, &body); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := s.App.WaiveGapSkill(r.Context(), body.GraphSkillID); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "gap-waived"})
+}
+
+type completeBody struct {
+	SkillKey string `json:"skillKey"`
+}
+
+func (s *Server) handleComplete(w http.ResponseWriter, r *http.Request) {
+	var body completeBody
+	if err := decodeJSON(r, &body); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := s.App.CompletePathStep(r.Context(), body.SkillKey); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "step-complete"})
+}
+
+func (s *Server) handleAdvisorRequest(w http.ResponseWriter, r *http.Request) {
+	_, err := s.App.Service.RequestAdvice(r.Context(), s.App.ProfileID)
+	if err != nil {
+		writeErr(w, http.StatusServiceUnavailable, app.AdvisorErrMessage(err))
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "advisor-ready"})
+}
+
+type proposalBody struct {
+	ProposalID int64 `json:"proposalId"`
+}
+
+func (s *Server) handleAdvisorAccept(w http.ResponseWriter, r *http.Request) {
+	var body proposalBody
+	if err := decodeJSON(r, &body); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := s.App.AcceptAdvisor(r.Context(), body.ProposalID); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "advisor-accepted"})
+}
+
+func (s *Server) handleAdvisorReject(w http.ResponseWriter, r *http.Request) {
+	var body proposalBody
+	if err := decodeJSON(r, &body); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := s.App.RejectAdvisor(r.Context(), body.ProposalID); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "advisor-rejected"})
+}
+
+func (s *Server) handleDemoReset(w http.ResponseWriter, r *http.Request) {
+	if !s.App.DemoResetEnabled {
+		http.NotFound(w, r)
+		return
+	}
+	id, err := s.App.ResetDemo(r.Context())
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"status": "demo-reset", "profileId": id})
+}

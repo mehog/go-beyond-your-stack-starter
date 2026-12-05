@@ -2,70 +2,110 @@
 
 **Learning-path service (Go)** — Proxify Agentic Engineering hackathon submission.
 
-Stack: **Go** (medium distance from a PHP home stack). Interface: **server-rendered web UI** (HTML forms, no SPA).
+**Built stack:** **Go** (`net/http`, SQLite, deterministic planner + LLM advisor).  
+**Interface:** JSON **REST API** (`/api/v1`) + **Angular** SPA in [`apps/web`](apps/web) (presentation layer).
+
+Core capabilities (profile, gap, path, progress, advisor) live in Go; the UI consumes the API.
 
 ## Run locally
 
-Requirements: Go 1.22+
+Requirements: **Go 1.22+**, **Node.js 20+** (for Angular)
+
+### API
 
 ```bash
-cp .env.example .env   # optional; configure advisor mode
+cp .env.example .env   # optional
 go run ./cmd/server
+# or: npm run dev:api
 ```
 
-Open [http://127.0.0.1:8080](http://127.0.0.1:8080).
+API base: [http://127.0.0.1:8080/api/v1](http://127.0.0.1:8080/api/v1)  
+Health: `GET /api/v1/health` · Session (CSRF): `GET /api/v1/session`
+
+### Angular UI (dev)
+
+In a second terminal:
+
+```bash
+cd apps/web && npm install   # first time only
+npm run dev:web
+# or from repo root: npm run dev:web
+```
+
+Open [http://localhost:4200](http://localhost:4200) — the dev server **proxies** `/api` to `:8080` (see [`apps/web/proxy.conf.json`](apps/web/proxy.conf.json)).
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `ADDR` | `:8080` | Listen address |
+| `ADDR` | `:8080` | API listen address |
 | `DATABASE_PATH` | `data/app.db` | SQLite file (created automatically) |
+| `CORS_ORIGINS` | `http://localhost:4200,http://127.0.0.1:4200` | Allowed browser origins when not using the proxy |
 | `ADVISOR_MODE` | `static` | `static`, `http`, or `demo_fail` |
 | `LLM_BASE_URL` | OpenAI v1 URL | OpenAI-compatible base URL |
 | `LLM_MODEL` | `gpt-4o-mini` | Chat model name |
 | `LLM_API_KEY` | (env only) | Never commit |
+| `DEMO_RESET` | on | Set `0` to disable `POST /api/v1/demo/reset` |
 
-**Demo flows**
-
-- Default `static` advisor: tailored PHP→Go proposal without an API key.
-- `ADVISOR_MODE=http` with `LLM_API_KEY`: live LLM advice.
-- `ADVISOR_MODE=demo_fail`: exercises real HTTP client against local `POST /v1/chat/completions` returning **503** for the failure story in the demo video.
+**Advisor demos**
 
 ```bash
 ADVISOR_MODE=demo_fail go run ./cmd/server
 ```
 
-## Five capabilities (where to click)
+Uses local `POST /v1/chat/completions` → **503** for the failure story in the demo video.
 
-1. **Skill profile** — top card; seeded PHP/Laravel/MySQL skills and project goal; edit and save.
-2. **Gap analysis** — missing skills vs goal; waive Docker or add Playwright from the graph.
-3. **Learning path** — ordered steps with time estimates (20‑minute daily budget).
-4. **Progress check** — “Mark done” on the next step; path changes panel shows added/dropped/moved/retained.
-5. **Agent advisor** — “Request advice”, review rationale, accept/reject; use `demo_fail` to show error + unchanged path.
+**Mutating API calls** need a session cookie (`gsid`) from `GET /api/v1/session` and header `X-CSRF-Token` with the returned token.
 
-**Extension (tie-breaker):** [http://127.0.0.1:8080/export.md](http://127.0.0.1:8080/export.md) exports the path as Markdown.
+## Five capabilities (API + UI)
 
-## Architecture
+| Capability | API | Angular (current) |
+|---|---|---|
+| Skill profile | `GET /api/v1/dashboard`, `PUT /api/v1/profile` | Placeholder route |
+| Gap analysis | dashboard + `POST /api/v1/gap/waivers`, `POST /api/v1/gap/requirements` | **`/gap`** wired (list + waive) |
+| Learning path | dashboard, `POST /api/v1/path/complete` | Placeholder |
+| Progress check | dashboard (`diff`, `nextStep`) | Placeholder |
+| Agent advisor | `POST /api/v1/advisor/*` | Placeholder |
 
-- `internal/learning` — loads embedded `skills.json`, explicit prerequisite edges, pure planner (gap/path/diff).
-- `internal/store` — SQLite persistence and demo seed.
-- `internal/advisor` — OpenAI-compatible JSON advisor with strict validation.
-- `internal/web` — handlers, CSRF, embedded templates/CSS.
-- `cmd/server` — wiring and graceful shutdown.
+**Extension:** `GET /api/v1/export/markdown` — path as Markdown.
 
-Decisions are logged in [.worklog/README.md](.worklog/README.md).
+**Stuck demo:** `POST /api/v1/demo/reset` (when enabled). Invalid gap waives are rejected before save; old bad rows in SQLite may still show a `planError` until reset.
+
+## Production layout
+
+Dev uses **two processes** (Angular `:4200`, Go `:8080`). Production typically puts a **reverse proxy** in front:
+
+- UI static files → `https://app.example.com/`
+- API → `https://app.example.com/api/` → Go backend  
+
+Same-origin hosting avoids extra CORS configuration.
+
+## Monorepo layout
+
+```
+apps/web/          # Angular 19 SPA
+cmd/server/        # API entrypoint
+internal/api/      # HTTP routes, CORS, CSRF, JSON envelopes
+internal/app/      # use-cases / DTOs
+internal/learning/ # planner, taxonomy, prerequisites
+internal/store/    # SQLite
+internal/advisor/  # LLM adapter
+skills.json        # Proxify taxonomy (kit file)
+```
+
+Decisions: [.worklog/README.md](.worklog/README.md).
 
 ## Tests
 
 ```bash
 go test ./...
-go test -race ./...
+go vet ./...
+
+cd apps/web && npm run build
 ```
 
 ## Starter kit files
 
-- `skills.json` — Proxify skill taxonomy (`parent_id` is category, not prerequisite).
+- `skills.json` — taxonomy (`parent_id` is category, not prerequisite).
 - `STACK_TIERS.md` — stack distance table.
-- `.worklog/README.md` — decision log template.
 
 ## Submission checklist
 

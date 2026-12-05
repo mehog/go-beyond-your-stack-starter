@@ -5,3 +5,6 @@
 .DS_Store
 /bin/
 /server
+apps/web/node_modules/
+apps/web/dist/
+node_modules/

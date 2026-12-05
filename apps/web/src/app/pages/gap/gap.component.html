@@ -1,0 +1,44 @@
+<section class="panel">
+  <header class="panel-header">
+    <h1>Gap analysis</h1>
+    <p class="muted">Skills missing vs your goal. Waiving removes a requirement when allowed.</p>
+  </header>
+
+  @if (planError()) {
+    <div class="banner banner-warn" role="alert">{{ planError() }}</div>
+  }
+  @if (error()) {
+    <div class="banner banner-error" role="alert">{{ error() }}</div>
+  }
+  @if (loading()) {
+    <p>Loading…</p>
+  } @else if (gap().length === 0) {
+    <p>No gaps — you're at goal for all required skills.</p>
+  } @else {
+    @if (graphPicks().length) {
+      <section class="add-picks">
+        <h2>Add skill</h2>
+        <ul class="pick-list">
+          @for (pick of graphPicks(); track pick.id) {
+            <li>
+              <span>{{ pick.name }}</span>
+              <button type="button" (click)="addPick(pick.id)">Add</button>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+    <ul class="gap-list">
+      @for (item of gap(); track item.skillKey) {
+        <li>
+          <span
+            >{{ item.name }} ({{ item.currentLevel }} → {{ item.targetLevel }})</span
+          >
+          @if (item.graphSkillId) {
+            <button type="button" (click)="waive(item)">Waive</button>
+          }
+        </li>
+      }
+    </ul>
+  }
+</section>

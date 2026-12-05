@@ -1,0 +1,213 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/mehog/go-beyond-your-stack/internal/advisor"
+	"github.com/mehog/go-beyond-your-stack/internal/app"
+	"github.com/mehog/go-beyond-your-stack/internal/learning"
+	"github.com/mehog/go-beyond-your-stack/internal/store"
+)
+
+func TestDashboardJSON(t *testing.T) {
+	handler, _ := testAPI(t)
+	rr := httptest.NewRequest(http.MethodGet, "/api/v1/dashboard", nil)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, rr)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d %s", rec.Code, rec.Body.String())
+	}
+	var env envelope
+	if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(env.Data)
+	if !strings.Contains(string(raw), "Demo Developer") {
+		t.Fatal("expected profile in dashboard data")
+	}
+}
+
+func TestDashboardPlanErrorWithInvalidWaiver(t *testing.T) {
+	handler, apiApp := testAPI(t)
+	seedInvalidAPIWaiver(t, apiApp)
+	rr := httptest.NewRequest(http.MethodGet, "/api/v1/dashboard", nil)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, rr)
+	var env envelope
+	_ = json.Unmarshal(rec.Body.Bytes(), &env)
+	raw, _ := json.Marshal(env.Data)
+	if !strings.Contains(string(raw), "cannot waive") {
+		t.Fatal("expected plan error in dashboard")
+	}
+	if !strings.Contains(string(raw), "Demo Developer") {
+		t.Fatal("expected profile still loaded")
+	}
+}
+
+func TestGapWaiveAPIRejected(t *testing.T) {
+	handler, apiApp := testAPI(t)
+	rr := postJSON(t, handler, http.MethodPost, "/api/v1/gap/waivers", `{"graphSkillId":221}`)
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("status %d %s", rr.Code, rr.Body.String())
+	}
+	st, err := apiApp.Service.Store.LoadDashboard(context.Background(), apiApp.ProfileID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := st.Waivers[learning.GraphKey(221)]; ok {
+		t.Fatal("API waiver should not persist")
+	}
+}
+
+func TestGapWaiveDockerAccepted(t *testing.T) {
+	handler, _ := testAPI(t)
+	rr := postJSON(t, handler, http.MethodPost, "/api/v1/gap/waivers", `{"graphSkillId":13}`)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status %d", rr.Code)
+	}
+}
+
+func TestProfileUpdate(t *testing.T) {
+	handler, apiApp := testAPI(t)
+	rr := postJSON(t, handler, http.MethodPut, "/api/v1/profile", `{"displayName":"Updated Name","goalType":"project","goalText":"Ship it","dailyBudgetMinutes":25}`)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status %d %s", rr.Code, rr.Body.String())
+	}
+	st, err := apiApp.Service.Store.LoadDashboard(context.Background(), apiApp.ProfileID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Profile.DisplayName != "Updated Name" {
+		t.Fatalf("profile %+v", st.Profile)
+	}
+}
+
+func TestDemoReset(t *testing.T) {
+	apiApp := testAPIApp(t)
+	apiApp.DemoResetEnabled = true
+	handler := mountHandler(apiApp)
+	_ = apiApp.Service.Store.WaiveGraphSkill(context.Background(), apiApp.ProfileID, 13)
+	rr := postJSON(t, handler, http.MethodPost, "/api/v1/demo/reset", `{}`)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status %d", rr.Code)
+	}
+	st, err := apiApp.Service.Store.LoadDashboard(context.Background(), apiApp.ProfileID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(st.Waivers) != 0 {
+		t.Fatal("expected waivers cleared")
+	}
+}
+
+func TestMetaGraphPicks(t *testing.T) {
+	handler, _ := testAPI(t)
+	rr := httptest.NewRequest(http.MethodGet, "/api/v1/meta", nil)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, rr)
+	body := rec.Body.String()
+	for _, name := range []string{"Playwright", "Kubernetes", "GraphQL"} {
+		if !strings.Contains(body, name) {
+			t.Fatalf("missing %q", name)
+		}
+	}
+}
+
+func testAPI(t *testing.T) (http.Handler, *app.API) {
+	t.Helper()
+	apiApp := testAPIApp(t)
+	return mountHandler(apiApp), apiApp
+}
+
+func testAPIApp(t *testing.T) *app.API {
+	t.Helper()
+	tax, err := learning.LoadTaxonomy()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pg, err := learning.NewPrerequisiteGraph(learning.DefaultPrerequisites())
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "app.db")
+	st, err := store.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	id, err := st.EnsureDemoProfile(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := &app.Service{
+		Store:    st,
+		Taxonomy: tax,
+		Prereqs:  pg,
+		Advisor:  &advisor.StaticAdvisor{Out: advisor.ProposalPayload{BridgeNotes: "test"}},
+	}
+	return &app.API{
+		Service:          svc,
+		ProfileID:        id,
+		DemoResetEnabled: true,
+	}
+}
+
+func mountHandler(apiApp *app.API) http.Handler {
+	csrf := NewCSRF()
+	srv := &Server{App: apiApp, CSRF: csrf}
+	mux := http.NewServeMux()
+	srv.Mount(mux)
+	return CORSMiddleware(csrf.Middleware(mux))
+}
+
+func sessionAndCSRF(t *testing.T, handler http.Handler) (cookie string, token string) {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/session", nil)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("session %d", rec.Code)
+	}
+	var env envelope
+	if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
+		t.Fatal(err)
+	}
+	m, _ := env.Data.(map[string]any)
+	token, _ = m["csrfToken"].(string)
+	res := rec.Result()
+	defer res.Body.Close()
+	for _, c := range res.Cookies() {
+		if c.Name == sessionCookie {
+			cookie = c.Name + "=" + c.Value
+		}
+	}
+	if token == "" || cookie == "" {
+		t.Fatal("missing session")
+	}
+	return cookie, token
+}
+
+func postJSON(t *testing.T, handler http.Handler, method, path, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	cookie, token := sessionAndCSRF(t, handler)
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set(csrfHeader, token)
+	req.Header.Set("Cookie", cookie)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	return rec
+}
+
+func seedInvalidAPIWaiver(t *testing.T, apiApp *app.API) {
+	t.Helper()
+	if err := apiApp.Service.Store.WaiveGraphSkill(context.Background(), apiApp.ProfileID, 221); err != nil {
+		t.Fatal(err)
+	}
+}

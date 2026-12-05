@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| Stack you built in | Go (`net/http`, `html/template`, SQLite) |
-| Interface (API, CLI, UI, other) | Server-rendered web UI |
+| Stack you built in | Go (`net/http`, JSON API, SQLite) + Angular 19 (`apps/web`) |
+| Interface (API, CLI, UI, other) | JSON API + Angular SPA |
 | Coding agent(s) and model(s) | Cursor Agent (Composer) |
 | LLM used in the agent feature | OpenAI-compatible chat API (`LLM_*` env); static advisor for offline demo |
-| Extensions built, if any | Markdown export at `/export.md` |
+| Extensions built, if any | Markdown export at `GET /api/v1/export/markdown` |
 
 ## Decisions
 
@@ -34,7 +34,7 @@
 - **Why:** Fastest path to a polished 3-minute demo and straightforward judge setup.
 - **Agent's role:** Scaffolded packages and CI checks.
 - **Commits:** `7e452e0`
-- **Looking back:** Same; might add HTMX later for smaller diffs.
+- **Looking back:** UI superseded by D7 (JSON API + Angular); SQLite and planner packages unchanged.
 
 ### D3. Explicit goal requirements
 
@@ -83,6 +83,18 @@
 - **Agent's role:** `internal/advisor` + handler tests.
 - **Commits:** `7e452e0`
 - **Looking back:** Same; could add retry backoff in UI.
+
+### D7. Pivot from SSR to Angular + JSON API
+
+- **When:** post-hackathon iteration
+- **Area:** architecture / UI
+- **Context:** Polishing the server-rendered UI (templates, steppers, layout) cost disproportionate time relative to product value; Angular allows faster iteration on layout and UX for the five capabilities.
+- **Options considered:** HTMX on existing SSR; keep refining Go templates/CSS; SPA + JSON API in a monorepo.
+- **Choice:** Remove `html/template` UI; expose `/api/v1` JSON from `internal/api`; add `apps/web` Angular app (dev: separate processes + proxy; prod: reverse proxy or CORS).
+- **Why:** Clear separation of concerns; Go remains the scored stack (planner, persistence, advisor); API is demo- and client-friendly; UI velocity in Angular.
+- **Agent's role:** Extracted `internal/app` use-cases, ported handler tests to `internal/api`, scaffolded Angular with Gap section wired first.
+- **Commits:** (tag with `Decision: D7` when committing this work)
+- **Looking back:** Angular 19 used where CLI 22 required a newer Node; upgrade Node to use latest Angular CLI when convenient.
 
 ## Anything else
 

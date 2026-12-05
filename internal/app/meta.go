@@ -1,0 +1,51 @@
+package app
+
+type NavItemDTO struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+	Route string `json:"route"`
+}
+
+type GraphPickDTO struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+type MetaDTO struct {
+	Nav        []NavItemDTO   `json:"nav"`
+	GraphPicks []GraphPickDTO `json:"graphPicks"`
+	DemoReset  bool           `json:"demoResetEnabled"`
+	GoalTypes  []GoalTypeDTO  `json:"goalTypes"`
+}
+
+type GoalTypeDTO struct {
+	Value       string `json:"value"`
+	Label       string `json:"label"`
+	Description string `json:"description"`
+}
+
+var defaultGraphPicks = []GraphPickDTO{
+	{ID: 521, Name: "Playwright"},
+	{ID: 88, Name: "Kubernetes"},
+	{ID: 70, Name: "GraphQL"},
+}
+
+func (a *API) Meta() MetaDTO {
+	return MetaDTO{
+		Nav: []NavItemDTO{
+			{Key: "overview", Label: "Overview", Route: "/"},
+			{Key: "profile", Label: "Skill profile", Route: "/profile"},
+			{Key: "gap", Label: "Gap analysis", Route: "/gap"},
+			{Key: "path", Label: "Learning path", Route: "/path"},
+			{Key: "progress", Label: "Progress", Route: "/progress"},
+			{Key: "advisor", Label: "Advisor", Route: "/advisor"},
+		},
+		GraphPicks: append([]GraphPickDTO(nil), defaultGraphPicks...),
+		DemoReset:  a.DemoResetEnabled,
+		GoalTypes: []GoalTypeDTO{
+			{Value: "role", Label: "Role", Description: "Target a new job or title."},
+			{Value: "project", Label: "Project", Description: "Build something specific, like a Go HTTP API."},
+			{Value: "new_stack", Label: "New stack", Description: "Learn a technology outside your comfort zone."},
+		},
+	}
+}

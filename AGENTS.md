@@ -4,16 +4,22 @@ This project was built with Cursor Agent (Composer) using this repository’s in
 
 ## Conventions for agents
 
-- Stack: Go 1.22+, `net/http`, `html/template`, SQLite (`modernc.org/sqlite`, no CGO).
+- **Backend:** Go 1.22+, `net/http` JSON API (`internal/api`), SQLite (`modernc.org/sqlite`, no CGO).
+- **Frontend:** Angular 19 in `apps/web` (consumes `/api/v1` with session + `X-CSRF-Token`).
 - Keep deterministic learning logic in `internal/learning`; LLM calls stay in `internal/advisor`.
+- Use-cases and DTOs in `internal/app`; HTTP adapters in `internal/api` only.
 - Never commit secrets, `.env`, or `data/*.db`.
 - Tag commits that implement work-log decisions with `Decision: Dn` trailers.
-- Run `gofmt`, `go vet ./...`, and `go test ./...` before finishing a task.
+- Before finishing a task: `gofmt`, `go vet ./...`, `go test ./...`; for UI changes `cd apps/web && npm run build`.
 
 ## Useful commands
 
 ```bash
-go run ./cmd/server
-ADVISOR_MODE=demo_fail go run ./cmd/server   # demo LLM failure (503)
+go run ./cmd/server              # API on :8080
+npm run dev:api                  # same, from repo root
+npm run dev:web                  # Angular on :4200 (proxies /api)
+
+ADVISOR_MODE=demo_fail go run ./cmd/server
 ADVISOR_MODE=http LLM_API_KEY=... go run ./cmd/server
+DEMO_RESET=0 go run ./cmd/server
 ```

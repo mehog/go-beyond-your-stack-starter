@@ -80,13 +80,43 @@ func (s *Store) EnsureDemoProfile(ctx context.Context) (int64, error) {
 	return s.seedDemo(ctx)
 }
 
+// ResetDemo deletes all profiles (cascades related rows) and re-seeds the demo profile.
+func (s *Store) ResetDemo(ctx context.Context) (int64, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM profiles`); err != nil {
+		return 0, fmt.Errorf("reset profiles: %w", err)
+	}
+	pid, err := seedDemoTx(ctx, tx)
+	if err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return pid, nil
+}
+
 func (s *Store) seedDemo(ctx context.Context) (int64, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, err
 	}
 	defer func() { _ = tx.Rollback() }()
+	pid, err := seedDemoTx(ctx, tx)
+	if err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return pid, nil
+}
 
+func seedDemoTx(ctx context.Context, tx *sql.Tx) (int64, error) {
 	res, err := tx.ExecContext(ctx, `
 		INSERT INTO profiles (display_name, goal_type, goal_text, daily_budget_minutes)
 		VALUES (?, 'project', ?, 20)`,
@@ -136,10 +166,6 @@ func (s *Store) seedDemo(ctx context.Context) (int64, error) {
 		); err != nil {
 			return 0, err
 		}
-	}
-
-	if err := tx.Commit(); err != nil {
-		return 0, err
 	}
 	return pid, nil
 }

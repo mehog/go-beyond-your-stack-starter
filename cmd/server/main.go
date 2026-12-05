@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"html/template"
 	"log"
 	"net/http"
 	"os"
@@ -13,9 +12,10 @@ import (
 	"time"
 
 	"github.com/mehog/go-beyond-your-stack/internal/advisor"
+	"github.com/mehog/go-beyond-your-stack/internal/api"
+	"github.com/mehog/go-beyond-your-stack/internal/app"
 	"github.com/mehog/go-beyond-your-stack/internal/learning"
 	"github.com/mehog/go-beyond-your-stack/internal/store"
-	"github.com/mehog/go-beyond-your-stack/internal/web"
 )
 
 func main() {
@@ -49,23 +49,23 @@ func main() {
 	listenHost, listenPort := splitAddr(addr)
 	advisorImpl := buildAdvisor(listenHost, listenPort)
 
-	tpl := template.Must(template.New("dashboard.html").ParseFS(web.Assets, "templates/dashboard.html"))
-	csrf := web.NewCSRF()
-
-	srv := &web.Server{
-		Service: &web.Service{
-			Store:    st,
-			Taxonomy: tax,
-			Prereqs:  pg,
-			Advisor:  advisorImpl,
+	csrf := api.NewCSRF()
+	apiSrv := &api.Server{
+		App: &app.API{
+			Service: &app.Service{
+				Store:    st,
+				Taxonomy: tax,
+				Prereqs:  pg,
+				Advisor:  advisorImpl,
+			},
+			ProfileID:        profileID,
+			DemoResetEnabled: app.DemoResetEnabled(),
 		},
-		CSRF:      csrf,
-		Templates: tpl,
-		ProfileID: profileID,
+		CSRF: csrf,
 	}
-	srv.Mount(mux)
+	apiSrv.Mount(mux)
 
-	handler := withLimits(csrf.Middleware(mux))
+	handler := withLimits(api.CORSMiddleware(csrf.Middleware(mux)))
 	httpServer := &http.Server{
 		Addr:              addr,
 		Handler:           handler,
@@ -76,7 +76,7 @@ func main() {
 	}
 
 	go func() {
-		log.Printf("listening on %s", addr)
+		log.Printf("API listening on %s (UI: Angular apps/web)", addr)
 		if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatal(err)
 		}

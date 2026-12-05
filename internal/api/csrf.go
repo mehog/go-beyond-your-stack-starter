@@ -1,4 +1,4 @@
-package web
+package api
 
 import (
 	"context"
@@ -14,20 +14,26 @@ const csrfCtxKey ctxKey = 1
 
 type CSRF struct {
 	mu     sync.Mutex
-	tokens map[string]string // cookie value -> token
+	tokens map[string]string
 }
 
 func NewCSRF() *CSRF {
 	return &CSRF{tokens: make(map[string]string)}
 }
 
+const sessionCookie = "gsid"
+const csrfHeader = "X-CSRF-Token"
+
 func (c *CSRF) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, token := c.ensureSession(w, r)
-		if r.Method == http.MethodPost {
-			_ = r.ParseForm()
-			if r.FormValue("csrf_token") != token || token == "" {
-				http.Error(w, "invalid csrf token", http.StatusForbidden)
+		if r.Method == http.MethodOptions {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if isMutating(r.Method) {
+			if r.Header.Get(csrfHeader) != token || token == "" {
+				writeErr(w, http.StatusForbidden, "invalid csrf token")
 				return
 			}
 		}
@@ -63,11 +69,24 @@ func (c *CSRF) ensureSession(w http.ResponseWriter, r *http.Request) (sid, token
 	c.mu.Lock()
 	c.tokens[sid] = token
 	c.mu.Unlock()
-	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: sid, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode})
+	http.SetCookie(w, &http.Cookie{
+		Name:     sessionCookie,
+		Value:    sid,
+		Path:     "/",
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+	})
 	return sid, token
 }
 
-const sessionCookie = "gsid"
+func isMutating(method string) bool {
+	switch method {
+	case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+		return true
+	default:
+		return false
+	}
+}
 
 func newToken() string {
 	b := make([]byte, 24)

@@ -1,4 +1,4 @@
-package web
+package app
 
 import (
 	"context"
@@ -18,12 +18,12 @@ type Service struct {
 	Advisor  advisor.Advisor
 }
 
-func (s *Service) PlanForProfile(ctx context.Context, profileID int64) (*store.DashboardState, learning.PlanResult, error) {
-	st, err := s.Store.LoadDashboard(ctx, profileID)
-	if err != nil {
-		return nil, learning.PlanResult{}, err
-	}
-	in := learning.PlanInput{
+func (s *Service) LoadProfileState(ctx context.Context, profileID int64) (*store.DashboardState, error) {
+	return s.Store.LoadDashboard(ctx, profileID)
+}
+
+func (s *Service) PlanInputFromState(st *store.DashboardState) learning.PlanInput {
+	return learning.PlanInput{
 		Taxonomy:      s.Taxonomy,
 		Prereqs:       s.Prereqs,
 		CustomNames:   st.CustomNames,
@@ -34,7 +34,22 @@ func (s *Service) PlanForProfile(ctx context.Context, profileID int64) (*store.D
 		Completions:   st.Completions,
 		PreviousKeys:  st.PreviousKeys,
 	}
-	res, err := learning.Plan(in)
+}
+
+func (s *Service) PlanState(st *store.DashboardState) (learning.PlanResult, error) {
+	return learning.Plan(s.PlanInputFromState(st))
+}
+
+func (s *Service) ValidateWaive(st *store.DashboardState, key learning.SkillKey) error {
+	return learning.ValidateWaive(s.PlanInputFromState(st), key)
+}
+
+func (s *Service) PlanForProfile(ctx context.Context, profileID int64) (*store.DashboardState, learning.PlanResult, error) {
+	st, err := s.LoadProfileState(ctx, profileID)
+	if err != nil {
+		return nil, learning.PlanResult{}, err
+	}
+	res, err := s.PlanState(st)
 	if err != nil {
 		return st, res, err
 	}
@@ -96,4 +111,12 @@ func (s *Service) RequestAdvice(ctx context.Context, profileID int64) (advisor.P
 		return advisor.ProposalPayload{}, err
 	}
 	return payload, nil
+}
+
+func KeysFromSteps(steps []learning.PathStep) []learning.SkillKey {
+	out := make([]learning.SkillKey, len(steps))
+	for i, s := range steps {
+		out[i] = s.Key
+	}
+	return out
 }
