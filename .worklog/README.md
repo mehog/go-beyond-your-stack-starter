@@ -141,7 +141,7 @@
 - **Choice:** `AIGoalEnabled()` true only when `ADVISOR_MODE=http` and `LLM_API_KEY` is set. Expose `aiGoalEnabled` and per–goal-type `defaultGoalText` on `GET /api/v1/meta`. When AI is off, `UpdateProfile` replaces `goalText` with the template sentence; welcome/profile disable the field and show fixed-template hint. LLM-derived requirements from free text deferred.
 - **Why:** Honest UX: templates drive the plan offline; live mode unlocks the field for a future mapping step without exposing secrets.
 - **Agent's role:** `env.go`, `meta.go`, `mutations.go`, `GoalTemplateText`, Angular welcome/profile + `api.ts`.
-- **Commits:** `0313b6e`
+- **Commits:** `89ddbc7`
 - **Looking back:** Extends D3; path/gap still template-driven until a follow-up maps text → `goal_requirements` when `aiGoalEnabled`.
 
 ### D12. Advisor reorders limited to legal moves, with preview and accept guards
@@ -153,7 +153,7 @@
 - **Choice:** `LegalReorderMoves` enumerates prerequisite-safe moves. If none, pending proposal has no actions and bridge text *Your current order already respects the prerequisites.* Otherwise the model picks one listed move; server simulates, stores `title`, `before`, `after`, `pathKeys`; UI shows preview and hides Accept when empty. Accept checks `pathKeys` fingerprint and maps `OrderViolationError` to skill names; client unwraps JSON error bodies for 4xx.
 - **Why:** Advisor suggestions must be applicable before Accept; extends D6 (constrained agent) and D10 (honored order) without weakening D4 prerequisites.
 - **Agent's role:** `reorder_moves.go`, `advisor_finalize.go`, `service.go` / `http.go`, `AcceptAdvisor`, `api-client.service.ts`, advisor page.
-- **Commits:** `0313b6e`
+- **Commits:** `89ddbc7`
 - **Looking back:** Waive proposals still supported (e.g. static demo). One reorder per request in HTTP mode; illegal model output is dropped at finalize.
 
 ## Anything else
