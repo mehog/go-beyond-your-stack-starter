@@ -32,7 +32,7 @@ npm run dev:web
 # or from repo root: npm run dev:web
 ```
 
-Open [http://localhost:4200](http://localhost:4200) — the dev server **proxies** `/api` to `:8080` (see [`apps/web/proxy.conf.json`](apps/web/proxy.conf.json)).
+Open [http://localhost:4200](http://localhost:4200) — the dev server **proxies** `/api` to `:8080` (see [`apps/web/proxy.conf.json`](apps/web/proxy.conf.json)). First visit goes to **`/welcome`** (quiz onboarding); returning users use **`/login`** (email only). Profile fields from onboarding live in **localStorage** (`gbys.account`); the API only stores email addresses for register/login checks.
 
 | Variable | Default | Purpose |
 |---|---|---|
@@ -54,6 +54,8 @@ ADVISOR_MODE=demo_fail go run ./cmd/server
 Uses local `POST /v1/chat/completions` → **503** for the failure story in the demo video.
 
 **Mutating API calls** need a session cookie (`gsid`) from `GET /api/v1/session` and header `X-CSRF-Token` with the returned token.
+
+**Minimal “auth” (demo illusion):** `POST /api/v1/auth/register` (email → 201 or **409** if taken), `POST /api/v1/auth/login` (email → 200 or **404**). No passwords, JWT, or server-side user profile—only an `accounts` table in SQLite. `POST /api/v1/demo/reset` clears `accounts` as well as demo learning data.
 
 ## Five capabilities (API + UI)
 

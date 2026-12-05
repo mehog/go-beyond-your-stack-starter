@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { ApiEnvelope, Dashboard, Meta, ProfileUpdate } from '../models/api';
@@ -129,5 +129,33 @@ export class ApiClient {
         ),
       ),
     ).then(() => undefined);
+  }
+
+  async authRegister(email: string): Promise<{ email: string }> {
+    return this.authRequest(`${environment.apiBase}/auth/register`, email);
+  }
+
+  async authLogin(email: string): Promise<{ email: string }> {
+    return this.authRequest(`${environment.apiBase}/auth/login`, email);
+  }
+
+  private async authRequest(url: string, email: string): Promise<{ email: string }> {
+    try {
+      return await firstValueFrom(
+        this.http.post<ApiEnvelope<{ email: string }>>(url, { email }, { withCredentials: true }),
+      ).then((res) => this.data(Promise.resolve(res)));
+    } catch (e) {
+      if (e instanceof HttpErrorResponse) {
+        const msg =
+          (e.error as ApiEnvelope<unknown>)?.error?.message ??
+          (typeof e.error === 'object' && e.error && 'message' in e.error
+            ? String((e.error as { message: string }).message)
+            : e.message);
+        const err = new Error(msg) as Error & { httpStatus?: number };
+        err.httpStatus = e.status;
+        throw err;
+      }
+      throw e;
+    }
   }
 }

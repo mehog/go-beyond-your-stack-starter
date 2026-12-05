@@ -9,6 +9,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatListModule } from '@angular/material/list';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { AccountService } from '../../core/account.service';
 import { ApiClient } from '../../core/api-client.service';
 import { DashboardService } from '../../core/dashboard.service';
 import { MetaService } from '../../core/meta.service';
@@ -35,6 +36,7 @@ export class ProfileComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(ApiClient);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly account = inject(AccountService);
 
   readonly form = this.fb.nonNullable.group({
     displayName: ['', Validators.required],
@@ -60,8 +62,10 @@ export class ProfileComponent implements OnInit {
     if (this.form.invalid) {
       return;
     }
+    const body = this.form.getRawValue();
     this.api
-      .updateProfile(this.form.getRawValue())
+      .updateProfile(body)
+      .then(() => this.account.update(body))
       .then(() => this.dashboard.refresh())
       .then(() => this.snackBar.open('Profile saved', 'OK', { duration: 3000 }))
       .catch((e: Error) => this.snackBar.open(e.message, 'Dismiss', { duration: 5000 }));

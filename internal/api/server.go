@@ -26,6 +26,8 @@ func (s *Server) Mount(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/advisor/accept", s.handleAdvisorAccept)
 	mux.HandleFunc("POST /api/v1/advisor/reject", s.handleAdvisorReject)
 	mux.HandleFunc("POST /api/v1/demo/reset", s.handleDemoReset)
+	mux.HandleFunc("POST /api/v1/auth/register", s.handleAuthRegister)
+	mux.HandleFunc("POST /api/v1/auth/login", s.handleAuthLogin)
 	mux.HandleFunc("GET /demo/advisor-fail", func(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusServiceUnavailable, "demo failure")
 	})

@@ -106,6 +106,44 @@ func TestDemoReset(t *testing.T) {
 	}
 }
 
+func TestAuthRegisterLogin(t *testing.T) {
+	handler, _ := testAPI(t)
+	rr := postJSON(t, handler, http.MethodPost, "/api/v1/auth/register", `{"email":"learner@example.com"}`)
+	if rr.Code != http.StatusCreated {
+		t.Fatalf("register status %d %s", rr.Code, rr.Body.String())
+	}
+	rr = postJSON(t, handler, http.MethodPost, "/api/v1/auth/register", `{"email":"learner@example.com"}`)
+	if rr.Code != http.StatusConflict {
+		t.Fatalf("duplicate register status %d %s", rr.Code, rr.Body.String())
+	}
+	rr = postJSON(t, handler, http.MethodPost, "/api/v1/auth/login", `{"email":"unknown@example.com"}`)
+	if rr.Code != http.StatusNotFound {
+		t.Fatalf("login unknown status %d %s", rr.Code, rr.Body.String())
+	}
+	rr = postJSON(t, handler, http.MethodPost, "/api/v1/auth/login", `{"email":"learner@example.com"}`)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("login ok status %d %s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestAuthRegisterClearedOnDemoReset(t *testing.T) {
+	apiApp := testAPIApp(t)
+	apiApp.DemoResetEnabled = true
+	handler := mountHandler(apiApp)
+	rr := postJSON(t, handler, http.MethodPost, "/api/v1/auth/register", `{"email":"reset-me@example.com"}`)
+	if rr.Code != http.StatusCreated {
+		t.Fatalf("register %d", rr.Code)
+	}
+	rr = postJSON(t, handler, http.MethodPost, "/api/v1/demo/reset", `{}`)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("reset %d", rr.Code)
+	}
+	rr = postJSON(t, handler, http.MethodPost, "/api/v1/auth/register", `{"email":"reset-me@example.com"}`)
+	if rr.Code != http.StatusCreated {
+		t.Fatalf("re-register after reset status %d %s", rr.Code, rr.Body.String())
+	}
+}
+
 func TestMetaGraphPicks(t *testing.T) {
 	handler, _ := testAPI(t)
 	rr := httptest.NewRequest(http.MethodGet, "/api/v1/meta", nil)

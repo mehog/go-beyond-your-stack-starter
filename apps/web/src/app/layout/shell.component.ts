@@ -1,5 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatListModule } from '@angular/material/list';
@@ -10,6 +10,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MetaService } from '../core/meta.service';
 import { DashboardService } from '../core/dashboard.service';
+import { AccountService } from '../core/account.service';
 import { ApiClient } from '../core/api-client.service';
 
 @Component({
@@ -33,6 +34,7 @@ import { ApiClient } from '../core/api-client.service';
 export class ShellComponent implements OnInit {
   private readonly breakpoint = inject(BreakpointObserver);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly router = inject(Router);
 
   readonly sidenavMode = signal<'side' | 'over'>('side');
   readonly sidenavOpened = signal(true);
@@ -40,6 +42,7 @@ export class ShellComponent implements OnInit {
   constructor(
     readonly metaService: MetaService,
     readonly dashboardService: DashboardService,
+    readonly accountService: AccountService,
     private readonly api: ApiClient,
   ) {}
 
@@ -79,5 +82,10 @@ export class ShellComponent implements OnInit {
       .then(() => this.dashboardService.refresh())
       .then(() => this.snackBar.open('Demo data reset', 'OK', { duration: 3000 }))
       .catch((e: Error) => this.snackBar.open(e.message, 'Dismiss', { duration: 5000 }));
+  }
+
+  logout(): void {
+    this.accountService.clear();
+    void this.router.navigate(['/login']);
   }
 }

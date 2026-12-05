@@ -14,6 +14,13 @@
 
 .sidenav-footer {
   padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+
+  button {
+    width: 100%;
+  }
 }
 
 mat-nav-list a.active {
@@ -22,6 +29,16 @@ mat-nav-list a.active {
 
 .toolbar-spacer {
   flex: 1;
+}
+
+.toolbar-email {
+  font-size: 0.8rem;
+  margin-right: 0.75rem;
+  opacity: 0.9;
+  max-width: 10rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .toolbar-progress-label {

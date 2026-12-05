@@ -18,11 +18,12 @@
         </a>
       }
     </mat-nav-list>
-    @if (metaService.meta()?.demoResetEnabled) {
-      <div class="sidenav-footer">
+    <div class="sidenav-footer">
+      <button mat-stroked-button type="button" (click)="logout()">Log out</button>
+      @if (metaService.meta()?.demoResetEnabled) {
         <button mat-stroked-button type="button" (click)="resetDemo()">Reset demo data</button>
-      </div>
-    }
+      }
+    </div>
   </mat-sidenav>
 
   <mat-sidenav-content>
@@ -34,6 +35,9 @@
       }
       <span>Learning path</span>
       <span class="toolbar-spacer"></span>
+      @if (accountService.account(); as acct) {
+        <span class="toolbar-email">{{ acct.email }}</span>
+      }
       @if (dashboardService.data(); as d) {
         <span class="toolbar-progress-label">{{ d.pathProgressPercent }}% path</span>
       }

@@ -108,6 +108,18 @@
 - **Commits:** (tag with `Decision: D8` when committing)
 - **Looking back:** Bundle ~770kB initial; acceptable for demo; lazy-loaded animations chunk.
 
+### D9. Minimal email gate and quiz onboarding
+
+- **When:** post-D8 iteration
+- **Area:** UI + API
+- **Context:** Dashboard should not appear until the user completes a short onboarding; need a lightweight register/login story without real auth.
+- **Options considered:** full JWT/sessions; skip backend and local-only emails; email registry + localStorage profile only.
+- **Choice:** Quiz-style `/welcome` (one question per screen, BetterMe-like interaction pattern using Material theme). `gbys.account` in localStorage holds profile fields + email. Backend `accounts` table + `POST /api/v1/auth/register` (409 on duplicate) and `POST /api/v1/auth/login` (404 if unknown). Route guards; log out clears localStorage. Shared demo SQLite profile unchanged per user.
+- **Why:** Clear first-run UX and illusion of accounts without session complexity; skills/gap/path still use single demo data.
+- **Agent's role:** `internal/store/accounts.go`, handlers, Angular welcome/login/guards, shell logout.
+- **Commits:** (tag with `Decision: D9` when committing)
+- **Looking back:** Login cannot restore profile fields from server—by design.
+
 ## Anything else
 
 Known limitation: single demo profile in the UI (schema supports more). Planner time estimates use fixed hours per level step, documented in `internal/learning/level.go`.

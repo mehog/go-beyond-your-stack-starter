@@ -79,4 +79,9 @@ CREATE TABLE IF NOT EXISTS advisor_proposals (
 	status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','accepted','rejected')),
 	created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS accounts (
+	email TEXT PRIMARY KEY,
+	created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 `

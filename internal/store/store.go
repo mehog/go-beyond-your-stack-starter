@@ -87,6 +87,9 @@ func (s *Store) ResetDemo(ctx context.Context) (int64, error) {
 		return 0, err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM accounts`); err != nil {
+		return 0, fmt.Errorf("reset accounts: %w", err)
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM profiles`); err != nil {
 		return 0, fmt.Errorf("reset profiles: %w", err)
 	}

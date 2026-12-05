@@ -1,0 +1,171 @@
+<div class="onboard">
+  @if (step() === 0) {
+    <div class="onboard-landing">
+      <h1>BeyondStack</h1>
+      <p class="lead">
+        Map the skills you have today to a goal, close the gap, and follow a learning path—with an
+        advisor when you get stuck.
+      </p>
+      <button mat-flat-button color="primary" type="button" class="cta" (click)="start()">
+        Get started
+      </button>
+      <p class="alt">
+        Already have an account?
+        <a routerLink="/login">Log in</a>
+      </p>
+    </div>
+  } @else {
+    <header class="onboard-header">
+      @if (step() > 0) {
+        <button mat-icon-button type="button" aria-label="Back" (click)="back()">
+          <mat-icon>arrow_back</mat-icon>
+        </button>
+      }
+      <span class="section-label">Your profile</span>
+      <span class="header-spacer"></span>
+    </header>
+
+    <div class="progress-segments" aria-hidden="true">
+      @for (seg of quizSegments; track seg) {
+        <span class="segment" [class.active]="seg <= progressIndex()"></span>
+      }
+    </div>
+
+    <div class="onboard-body">
+      @switch (step()) {
+        @case (1) {
+          <h2>What should we call you?</h2>
+          <form [formGroup]="nameForm" (ngSubmit)="continueName()">
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>Display name</mat-label>
+              <input matInput formControlName="displayName" autocomplete="name" />
+            </mat-form-field>
+            <div class="footer-actions">
+              <button
+                mat-flat-button
+                color="primary"
+                type="submit"
+                class="cta"
+                [disabled]="nameForm.invalid"
+              >
+                Continue
+              </button>
+            </div>
+          </form>
+        }
+        @case (2) {
+          <h2>What kind of goal are you working toward?</h2>
+          <div class="choice-list">
+            @for (gt of meta.meta()?.goalTypes ?? []; track gt.value) {
+              <button
+                type="button"
+                class="choice-row"
+                (click)="pickGoalType(gt.value)"
+              >
+                <span class="choice-text">
+                  <span class="choice-label">{{ gt.label }}</span>
+                  <span class="choice-desc">{{ gt.description }}</span>
+                </span>
+                <mat-icon>chevron_right</mat-icon>
+              </button>
+            }
+          </div>
+        }
+        @case (3) {
+          <h2>Here’s what happens next</h2>
+          <p class="interstitial">
+            For your <strong>{{ goalLabel() }}</strong> goal we’ll use your profile to show a
+            <strong>gap analysis</strong>, build a ordered <strong>learning path</strong>, track
+            <strong>progress</strong> as you complete steps, and offer an <strong>advisor</strong>
+            when the plan needs a nudge. Everything runs on this demo workspace—your email only
+            helps you sign in again on this device.
+          </p>
+          <div class="footer-actions">
+            <button
+              mat-flat-button
+              color="primary"
+              type="button"
+              class="cta"
+              (click)="continueInterstitial()"
+            >
+              Continue
+            </button>
+          </div>
+        }
+        @case (4) {
+          <h2>Describe your goal</h2>
+          <form [formGroup]="goalTextForm" (ngSubmit)="continueGoalText()">
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>Goal</mat-label>
+              <input
+                matInput
+                formControlName="goalText"
+                placeholder="e.g. Ship a Go HTTP API for my side project"
+              />
+            </mat-form-field>
+            <div class="footer-actions">
+              <button
+                mat-flat-button
+                color="primary"
+                type="submit"
+                class="cta"
+                [disabled]="goalTextForm.invalid"
+              >
+                Continue
+              </button>
+            </div>
+          </form>
+        }
+        @case (5) {
+          <h2>How many minutes per day can you learn?</h2>
+          <form [formGroup]="budgetForm" (ngSubmit)="continueBudget()">
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>Daily budget (minutes)</mat-label>
+              <input matInput type="number" formControlName="dailyBudgetMinutes" />
+              <mat-hint>Between 1 and 480</mat-hint>
+            </mat-form-field>
+            <div class="footer-actions">
+              <button
+                mat-flat-button
+                color="primary"
+                type="submit"
+                class="cta"
+                [disabled]="budgetForm.invalid"
+              >
+                Continue
+              </button>
+            </div>
+          </form>
+        }
+        @case (6) {
+          <h2>Save your progress with email</h2>
+          <p class="hint">No password—just your address so you can log in on this browser later.</p>
+          @if (registerError()) {
+            <p class="error" role="alert">{{ registerError() }} <a routerLink="/login">Log in</a></p>
+          }
+          <form [formGroup]="emailForm" (ngSubmit)="finish()">
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>Email</mat-label>
+              <input matInput type="email" formControlName="email" autocomplete="email" />
+            </mat-form-field>
+            <div class="footer-actions">
+              <button
+                mat-flat-button
+                color="primary"
+                type="submit"
+                class="cta"
+                [disabled]="emailForm.invalid || submitting()"
+              >
+                @if (submitting()) {
+                  <mat-spinner diameter="24"></mat-spinner>
+                } @else {
+                  Create account
+                }
+              </button>
+            </div>
+          </form>
+        }
+      }
+    </div>
+  }
+</div>
