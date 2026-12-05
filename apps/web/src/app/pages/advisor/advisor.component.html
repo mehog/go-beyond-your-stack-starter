@@ -1,0 +1,39 @@
+<div class="page">
+  <h1>Agent advisor</h1>
+  @if (dashboard.loading() && !dashboard.data()) {
+    <mat-spinner diameter="40"></mat-spinner>
+  } @else {
+    @if (dashboard.data(); as d) {
+      <app-plan-error [message]="d.planError ?? ''"></app-plan-error>
+      @if (d.pendingProposal && d.proposalId) {
+        <mat-card appearance="outlined">
+          <mat-card-header><mat-card-title>Proposal</mat-card-title></mat-card-header>
+          <mat-card-content>
+            <p>{{ d.pendingProposal.bridge_notes }}</p>
+            <mat-list>
+              @for (p of d.pendingProposal.proposals; track $index) {
+                <mat-list-item>
+                  <span matListItemTitle>{{ p.type }} @if (p.graph_id) { (skill {{ p.graph_id }}) }</span>
+                  <span matListItemLine>{{ p.rationale }}</span>
+                </mat-list-item>
+              }
+            </mat-list>
+          </mat-card-content>
+          <mat-card-actions>
+            <button mat-flat-button color="primary" type="button" (click)="accept(d.proposalId!)">Accept</button>
+            <button mat-stroked-button type="button" (click)="reject(d.proposalId!)">Reject</button>
+          </mat-card-actions>
+        </mat-card>
+      } @else {
+        <mat-card appearance="outlined">
+          <mat-card-content>
+            <p>No pending proposal. Request tailored advice based on your path and gap.</p>
+            <button mat-flat-button color="primary" type="button" [disabled]="requesting()" (click)="request()">
+              Request advice
+            </button>
+          </mat-card-content>
+        </mat-card>
+      }
+    }
+  }
+</div>

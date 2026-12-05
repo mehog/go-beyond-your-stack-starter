@@ -1,44 +1,42 @@
-<section class="panel">
-  <header class="panel-header">
-    <h1>Gap analysis</h1>
-    <p class="muted">Skills missing vs your goal. Waiving removes a requirement when allowed.</p>
-  </header>
-
-  @if (planError()) {
-    <div class="banner banner-warn" role="alert">{{ planError() }}</div>
-  }
-  @if (error()) {
-    <div class="banner banner-error" role="alert">{{ error() }}</div>
-  }
-  @if (loading()) {
-    <p>Loading…</p>
-  } @else if (gap().length === 0) {
-    <p>No gaps — you're at goal for all required skills.</p>
+<div class="page">
+  <h1>Gap analysis</h1>
+  @if (dashboard.loading() && !dashboard.data()) {
+    <mat-spinner diameter="40"></mat-spinner>
   } @else {
+    @if (dashboard.data(); as d) {
+    <app-plan-error [message]="d.planError ?? ''"></app-plan-error>
     @if (graphPicks().length) {
-      <section class="add-picks">
-        <h2>Add skill</h2>
-        <ul class="pick-list">
-          @for (pick of graphPicks(); track pick.id) {
-            <li>
-              <span>{{ pick.name }}</span>
-              <button type="button" (click)="addPick(pick.id)">Add</button>
-            </li>
-          }
-        </ul>
-      </section>
+      <mat-card appearance="outlined" class="section-card">
+        <mat-card-header><mat-card-title>Add skill</mat-card-title></mat-card-header>
+        <mat-card-content>
+          <mat-chip-set>
+            @for (pick of graphPicks(); track pick.id) {
+              <mat-chip (click)="addPick(pick.id)">{{ pick.name }} +</mat-chip>
+            }
+          </mat-chip-set>
+        </mat-card-content>
+      </mat-card>
     }
-    <ul class="gap-list">
-      @for (item of gap(); track item.skillKey) {
-        <li>
-          <span
-            >{{ item.name }} ({{ item.currentLevel }} → {{ item.targetLevel }})</span
-          >
-          @if (item.graphSkillId) {
-            <button type="button" (click)="waive(item)">Waive</button>
-          }
-        </li>
-      }
-    </ul>
+    <mat-card appearance="outlined" class="section-card">
+      <mat-card-header><mat-card-title>Missing skills</mat-card-title></mat-card-header>
+      <mat-card-content>
+        @if (d.gap.length === 0) {
+          <p>No gaps — you're at goal for all required skills.</p>
+        } @else {
+          <mat-list>
+            @for (item of d.gap; track item.skillKey) {
+              <mat-list-item>
+                <span matListItemTitle>{{ item.name }}</span>
+                <span matListItemLine>{{ item.currentLevel }} → {{ item.targetLevel }}</span>
+                @if (item.graphSkillId) {
+                  <button mat-stroked-button matListItemMeta type="button" (click)="waive(item)">Waive</button>
+                }
+              </mat-list-item>
+            }
+          </mat-list>
+        }
+      </mat-card-content>
+    </mat-card>
+    }
   }
-</section>
+</div>

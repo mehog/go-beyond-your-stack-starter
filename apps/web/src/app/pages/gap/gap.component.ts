@@ -1,44 +1,43 @@
-import { Component, OnInit, computed, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, computed, inject } from '@angular/core';
+import { MatCardModule } from '@angular/material/card';
+import { MatButtonModule } from '@angular/material/button';
+import { MatChipsModule } from '@angular/material/chips';
+import { MatListModule } from '@angular/material/list';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { ApiClient } from '../../core/api-client.service';
+import { DashboardService } from '../../core/dashboard.service';
 import { MetaService } from '../../core/meta.service';
-import { Dashboard, PathStep } from '../../models/api';
+import { PathStep } from '../../models/api';
+import { PlanErrorComponent } from '../../shared/plan-error.component';
 
 @Component({
   selector: 'app-gap',
   standalone: true,
-  imports: [CommonModule],
+  imports: [
+    MatCardModule,
+    MatButtonModule,
+    MatChipsModule,
+    MatListModule,
+    MatProgressSpinnerModule,
+    PlanErrorComponent,
+  ],
   templateUrl: './gap.component.html',
   styleUrl: './gap.component.scss',
 })
 export class GapComponent implements OnInit {
-  readonly loading = signal(true);
-  readonly error = signal('');
-  readonly planError = signal('');
-  readonly gap = signal<PathStep[]>([]);
+  private readonly api = inject(ApiClient);
+  private readonly snackBar = inject(MatSnackBar);
 
-  readonly graphPicks = computed(() => this.metaService.meta()?.graphPicks ?? []);
+  readonly graphPicks = computed(() => this.meta.meta()?.graphPicks ?? []);
 
   constructor(
-    private readonly api: ApiClient,
-    private readonly metaService: MetaService,
+    readonly dashboard: DashboardService,
+    readonly meta: MetaService,
   ) {}
 
   ngOnInit(): void {
-    this.reload();
-  }
-
-  reload(): void {
-    this.loading.set(true);
-    this.error.set('');
-    this.api
-      .dashboard()
-      .then((d: Dashboard) => {
-        this.gap.set(d.gap);
-        this.planError.set(d.planError ?? '');
-      })
-      .catch((e: Error) => this.error.set(e.message))
-      .finally(() => this.loading.set(false));
+    void this.dashboard.refresh();
   }
 
   waive(step: PathStep): void {
@@ -46,18 +45,18 @@ export class GapComponent implements OnInit {
     if (!id) {
       return;
     }
-    this.error.set('');
     this.api
       .waiveGap(id)
-      .then(() => this.reload())
-      .catch((e: Error) => this.error.set(e.message));
+      .then(() => this.dashboard.refresh())
+      .then(() => this.snackBar.open('Requirement waived', 'OK', { duration: 3000 }))
+      .catch((e: Error) => this.snackBar.open(e.message, 'Dismiss', { duration: 5000 }));
   }
 
   addPick(id: number): void {
-    this.error.set('');
     this.api
       .addGapRequirement(id)
-      .then(() => this.reload())
-      .catch((e: Error) => this.error.set(e.message));
+      .then(() => this.dashboard.refresh())
+      .then(() => this.snackBar.open('Skill added to gap', 'OK', { duration: 3000 }))
+      .catch((e: Error) => this.snackBar.open(e.message, 'Dismiss', { duration: 5000 }));
   }
 }

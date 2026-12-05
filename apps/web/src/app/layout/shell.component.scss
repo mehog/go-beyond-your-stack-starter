@@ -1,64 +1,33 @@
-.shell {
-  display: flex;
-  min-height: 100vh;
-  font-family: system-ui, sans-serif;
-  color: #0f172a;
-  background: #f1f5f9;
+.shell-container {
+  height: 100vh;
 }
 
-.sidebar {
-  width: 220px;
-  padding: 1.25rem;
-  background: #0f172a;
-  color: #e2e8f0;
+.shell-sidenav {
+  width: 240px;
 }
 
-.brand {
-  font-weight: 700;
-  margin: 0 0 1rem;
+.sidenav-brand {
+  padding: 1rem 1rem 0.5rem;
+  font-size: 1.125rem;
+  font-weight: 600;
 }
 
-nav {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
+.sidenav-footer {
+  padding: 1rem;
 }
 
-nav a {
-  color: #cbd5e1;
-  text-decoration: none;
-  padding: 0.35rem 0.5rem;
-  border-radius: 6px;
+mat-nav-list a.active {
+  background: rgba(0, 0, 0, 0.04);
 }
 
-nav a.active,
-nav a:hover {
-  background: #1e293b;
-  color: #fff;
-}
-
-.sidebar-error {
-  margin-top: 1rem;
-  font-size: 0.75rem;
-  color: #fca5a5;
-}
-
-.reset-btn {
-  margin-top: 1rem;
-  width: 100%;
-  padding: 0.5rem;
-  border: 1px solid #475569;
-  border-radius: 6px;
-  background: transparent;
-  color: #e2e8f0;
-  cursor: pointer;
-}
-
-.reset-btn:hover {
-  background: #1e293b;
-}
-
-.content {
+.toolbar-spacer {
   flex: 1;
-  padding: 1.5rem;
+}
+
+.toolbar-progress-label {
+  font-size: 0.875rem;
+}
+
+.shell-content {
+  padding: 1rem 1.25rem 2rem;
 }

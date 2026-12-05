@@ -57,13 +57,16 @@ Uses local `POST /v1/chat/completions` → **503** for the failure story in the 
 
 ## Five capabilities (API + UI)
 
-| Capability | API | Angular (current) |
+| Capability | API | Angular route |
 |---|---|---|
-| Skill profile | `GET /api/v1/dashboard`, `PUT /api/v1/profile` | Placeholder route |
-| Gap analysis | dashboard + `POST /api/v1/gap/waivers`, `POST /api/v1/gap/requirements` | **`/gap`** wired (list + waive) |
-| Learning path | dashboard, `POST /api/v1/path/complete` | Placeholder |
-| Progress check | dashboard (`diff`, `nextStep`) | Placeholder |
-| Agent advisor | `POST /api/v1/advisor/*` | Placeholder |
+| Skill profile | `GET /api/v1/dashboard`, `PUT /api/v1/profile` | `/profile` (Material form + skills list) |
+| Gap analysis | dashboard + gap POSTs | `/gap` (chips to add, list + waive) |
+| Learning path | dashboard, `POST /api/v1/path/complete` | `/path` (steps + mark done) |
+| Progress check | dashboard (`diff`, `nextStep`) | `/progress` |
+| Agent advisor | `POST /api/v1/advisor/*` | `/advisor` |
+| Overview | dashboard summary | `/` |
+
+UI uses **Angular Material** (azure-blue theme): sidenav shell, cards, lists, forms, snackbars, progress bar in the toolbar.
 
 **Extension:** `GET /api/v1/export/markdown` — path as Markdown.
 

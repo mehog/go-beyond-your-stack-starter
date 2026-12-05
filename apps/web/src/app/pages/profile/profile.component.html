@@ -1,0 +1,51 @@
+<div class="page">
+  <h1>Skill profile</h1>
+  @if (dashboard.loading() && !dashboard.data()) {
+    <mat-spinner diameter="40"></mat-spinner>
+  } @else {
+    @if (dashboard.data(); as d) {
+    <app-plan-error [message]="d.planError ?? ''"></app-plan-error>
+    <mat-card appearance="outlined">
+      <mat-card-content>
+        <form [formGroup]="form" (ngSubmit)="save()">
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Display name</mat-label>
+            <input matInput formControlName="displayName" />
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Goal type</mat-label>
+            <mat-select formControlName="goalType">
+              @for (gt of meta.meta()?.goalTypes ?? []; track gt.value) {
+                <mat-option [value]="gt.value">{{ gt.label }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Goal</mat-label>
+            <input matInput formControlName="goalText" />
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Daily budget (minutes)</mat-label>
+            <input matInput type="number" formControlName="dailyBudgetMinutes" />
+          </mat-form-field>
+          <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid">Save</button>
+        </form>
+      </mat-card-content>
+    </mat-card>
+    <mat-card appearance="outlined" class="skills-card">
+      <mat-card-header><mat-card-title>Current skills</mat-card-title></mat-card-header>
+      <mat-card-content>
+        <mat-list>
+          @for (sk of d.profileSkills; track sk.name) {
+            <mat-list-item
+              >{{ sk.name }} — {{ sk.level }} ({{ sk.years | number: '1.0-0' }} years)</mat-list-item
+            >
+          } @empty {
+            <mat-list-item>No skills recorded.</mat-list-item>
+          }
+        </mat-list>
+      </mat-card-content>
+    </mat-card>
+    }
+  }
+</div>

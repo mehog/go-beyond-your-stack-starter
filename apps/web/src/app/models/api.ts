@@ -3,17 +3,18 @@ export interface ApiEnvelope<T> {
   error?: { message: string };
 }
 
-export interface Dashboard {
-  profile: {
-    displayName: string;
-    goalText: string;
-    goalType: string;
-    dailyBudgetMinutes: number;
-  };
-  gap: PathStep[];
-  path: PathStep[];
-  planError?: string;
-  demoResetEnabled: boolean;
+export interface Profile {
+  id?: number;
+  displayName: string;
+  goalType: string;
+  goalText: string;
+  dailyBudgetMinutes: number;
+}
+
+export interface SkillRow {
+  name: string;
+  level: string;
+  years: number;
 }
 
 export interface PathStep {
@@ -24,12 +25,55 @@ export interface PathStep {
   currentLevel: string;
   minutes: number;
   completed: boolean;
+  prerequisites?: string[];
 }
 
-/** Inner payload of GET /api/v1/meta (after envelope unwrap). */
+export interface PathDiff {
+  added: string[];
+  dropped: string[];
+  moved: string[];
+  retainedComplete: string[];
+}
+
+export interface AdvisorProposal {
+  type: string;
+  graph_id?: number;
+  after_graph_id?: number;
+  rationale: string;
+}
+
+export interface PendingProposal {
+  bridge_notes: string;
+  proposals: AdvisorProposal[];
+}
+
+export interface Dashboard {
+  profile: Profile;
+  profileSkills: SkillRow[];
+  gap: PathStep[];
+  path: PathStep[];
+  nextStep?: PathStep | null;
+  diff: PathDiff;
+  totalMinutes: number;
+  remainingMinutes: number;
+  daysEstimate: number;
+  pathProgressPercent: number;
+  planError?: string;
+  pendingProposal?: PendingProposal | null;
+  proposalId?: number;
+  demoResetEnabled: boolean;
+}
+
 export interface Meta {
   nav: { key: string; label: string; route: string }[];
   graphPicks: { id: number; name: string }[];
   demoResetEnabled: boolean;
   goalTypes: { value: string; label: string; description: string }[];
+}
+
+export interface ProfileUpdate {
+  displayName: string;
+  goalType: string;
+  goalText: string;
+  dailyBudgetMinutes: number;
 }

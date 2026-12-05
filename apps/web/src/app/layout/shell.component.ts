@@ -1,40 +1,83 @@
-import { Component, computed } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { CommonModule } from '@angular/common';
+import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
+import { MatSidenavModule } from '@angular/material/sidenav';
+import { MatListModule } from '@angular/material/list';
+import { MatToolbarModule } from '@angular/material/toolbar';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MetaService } from '../core/meta.service';
+import { DashboardService } from '../core/dashboard.service';
 import { ApiClient } from '../core/api-client.service';
 
 @Component({
   selector: 'app-shell',
   standalone: true,
-  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    MatSidenavModule,
+    MatListModule,
+    MatToolbarModule,
+    MatButtonModule,
+    MatIconModule,
+    MatProgressBarModule,
+    MatSnackBarModule,
+  ],
   templateUrl: './shell.component.html',
   styleUrl: './shell.component.scss',
 })
-export class ShellComponent {
-  readonly nav = computed(() => {
-    const m = this.metaService.meta();
-    if (m?.nav?.length) {
-      return m.nav.map((n) => ({ label: n.label, route: n.route }));
-    }
-    return [
-      { label: 'Overview', route: '/' },
-      { label: 'Gap analysis', route: '/gap' },
-    ];
-  });
+export class ShellComponent implements OnInit {
+  private readonly breakpoint = inject(BreakpointObserver);
+  private readonly snackBar = inject(MatSnackBar);
 
-  readonly demoResetEnabled = computed(() => this.metaService.meta()?.demoResetEnabled ?? false);
-  readonly metaError = computed(() => this.metaService.loadError());
+  readonly sidenavMode = signal<'side' | 'over'>('side');
+  readonly sidenavOpened = signal(true);
 
   constructor(
-    private readonly metaService: MetaService,
+    readonly metaService: MetaService,
+    readonly dashboardService: DashboardService,
     private readonly api: ApiClient,
   ) {}
+
+  ngOnInit(): void {
+    void this.dashboardService.refresh();
+    this.breakpoint.observe([Breakpoints.Handset, Breakpoints.TabletPortrait]).subscribe((r) => {
+      const small = r.matches;
+      this.sidenavMode.set(small ? 'over' : 'side');
+      this.sidenavOpened.set(!small);
+    });
+  }
+
+  navItems() {
+    const m = this.metaService.meta();
+    if (m?.nav?.length) {
+      return m.nav;
+    }
+    return [
+      { key: 'overview', label: 'Overview', route: '/' },
+      { key: 'gap', label: 'Gap analysis', route: '/gap' },
+    ];
+  }
+
+  toggleSidenav(): void {
+    this.sidenavOpened.update((v) => !v);
+  }
+
+  closeSidenavOnMobile(): void {
+    if (this.sidenavMode() === 'over') {
+      this.sidenavOpened.set(false);
+    }
+  }
 
   resetDemo(): void {
     this.api
       .demoReset()
-      .then(() => window.location.reload())
-      .catch((e: Error) => alert(e.message));
+      .then(() => this.dashboardService.refresh())
+      .then(() => this.snackBar.open('Demo data reset', 'OK', { duration: 3000 }))
+      .catch((e: Error) => this.snackBar.open(e.message, 'Dismiss', { duration: 5000 }));
   }
 }

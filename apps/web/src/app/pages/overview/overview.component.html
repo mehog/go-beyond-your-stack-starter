@@ -1,0 +1,34 @@
+<div class="page">
+  <h1>Overview</h1>
+  @if (dashboard.loading() && !dashboard.data()) {
+    <mat-spinner diameter="40"></mat-spinner>
+  } @else {
+    @if (dashboard.data(); as d) {
+    <app-plan-error [message]="d.planError ?? ''"></app-plan-error>
+    <div class="cards">
+      <mat-card appearance="outlined">
+        <mat-card-header>
+          <mat-card-title>{{ d.profile.displayName }}</mat-card-title>
+          <mat-card-subtitle>{{ d.profile.goalText }}</mat-card-subtitle>
+        </mat-card-header>
+        <mat-card-content>
+          <mat-chip-set>
+            <mat-chip>{{ d.profile.goalType }}</mat-chip>
+            <mat-chip>{{ d.profile.dailyBudgetMinutes }} min/day</mat-chip>
+          </mat-chip-set>
+          <p class="stat">Gaps: {{ d.gap.length }} · Path steps: {{ d.path.length }}</p>
+          <mat-progress-bar mode="determinate" [value]="d.pathProgressPercent"></mat-progress-bar>
+          <p class="muted">~{{ d.remainingMinutes }} min left (~{{ d.daysEstimate }} days)</p>
+        </mat-card-content>
+        <mat-card-actions>
+          <a mat-button routerLink="/profile">Edit profile</a>
+          <a mat-button routerLink="/gap">Gap analysis</a>
+          <a mat-button routerLink="/path">Learning path</a>
+        </mat-card-actions>
+      </mat-card>
+    </div>
+    } @else if (dashboard.error()) {
+      <p>{{ dashboard.error() }}</p>
+    }
+  }
+</div>

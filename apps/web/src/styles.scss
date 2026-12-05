@@ -1,1 +1,44 @@
 /* You can add global styles to this file, and also import other style files */
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: Roboto, 'Helvetica Neue', sans-serif;
+}
+
+.page {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.full-width {
+  width: 100%;
+}
+
+.skills-card,
+.section {
+  margin-top: 1rem;
+}
+
+.muted {
+  color: rgba(0, 0, 0, 0.6);
+}
+
+.cards {
+  margin-top: 0.5rem;
+}
+
+.stat {
+  margin: 0.75rem 0;
+}
+
+.plan-error {
+  margin-bottom: 1rem;
+  padding: 1rem;
+  border-left: 4px solid #f57c00;
+  background: #fff3e0;
+}

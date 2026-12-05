@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { ApiEnvelope, Dashboard, Meta } from '../models/api';
+import { ApiEnvelope, Dashboard, Meta, ProfileUpdate } from '../models/api';
 
 @Injectable({ providedIn: 'root' })
 export class ApiClient {
@@ -37,6 +37,16 @@ export class ApiClient {
     );
   }
 
+  updateProfile(body: ProfileUpdate): Promise<void> {
+    return this.data(
+      firstValueFrom(
+        this.http.put<ApiEnvelope<{ status: string }>>(`${environment.apiBase}/profile`, body, {
+          withCredentials: true,
+        }),
+      ),
+    ).then(() => undefined);
+  }
+
   waiveGap(graphSkillId: number): Promise<void> {
     return this.data(
       firstValueFrom(
@@ -55,6 +65,54 @@ export class ApiClient {
         this.http.post<ApiEnvelope<{ status: string }>>(
           `${environment.apiBase}/gap/requirements`,
           { graphSkillId },
+          { withCredentials: true },
+        ),
+      ),
+    ).then(() => undefined);
+  }
+
+  completeStep(skillKey: string): Promise<void> {
+    return this.data(
+      firstValueFrom(
+        this.http.post<ApiEnvelope<{ status: string }>>(
+          `${environment.apiBase}/path/complete`,
+          { skillKey },
+          { withCredentials: true },
+        ),
+      ),
+    ).then(() => undefined);
+  }
+
+  requestAdvisor(): Promise<void> {
+    return this.data(
+      firstValueFrom(
+        this.http.post<ApiEnvelope<{ status: string }>>(
+          `${environment.apiBase}/advisor/request`,
+          {},
+          { withCredentials: true },
+        ),
+      ),
+    ).then(() => undefined);
+  }
+
+  acceptAdvisor(proposalId: number): Promise<void> {
+    return this.data(
+      firstValueFrom(
+        this.http.post<ApiEnvelope<{ status: string }>>(
+          `${environment.apiBase}/advisor/accept`,
+          { proposalId },
+          { withCredentials: true },
+        ),
+      ),
+    ).then(() => undefined);
+  }
+
+  rejectAdvisor(proposalId: number): Promise<void> {
+    return this.data(
+      firstValueFrom(
+        this.http.post<ApiEnvelope<{ status: string }>>(
+          `${environment.apiBase}/advisor/reject`,
+          { proposalId },
           { withCredentials: true },
         ),
       ),

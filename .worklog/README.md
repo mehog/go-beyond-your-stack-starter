@@ -96,6 +96,18 @@
 - **Commits:** (tag with `Decision: D7` when committing this work)
 - **Looking back:** Angular 19 used where CLI 22 required a newer Node; upgrade Node to use latest Angular CLI when convenient.
 
+### D8. Angular Material for SPA UI
+
+- **When:** post-D7 iteration
+- **Area:** UI
+- **Context:** Custom CSS did not scale for six dashboard sections; need consistent layout, forms, and feedback.
+- **Options considered:** continue custom SCSS; Tailwind; Angular Material.
+- **Choice:** Angular Material 19 (azure-blue prebuilt theme), standalone component imports, shared `DashboardService` for `/api/v1/dashboard`.
+- **Why:** Faster delivery of nav, cards, lists, forms, snackbars, and responsive sidenav for all hackathon capabilities in the SPA.
+- **Agent's role:** Shell refactor + six routed section components wired to existing JSON API.
+- **Commits:** (tag with `Decision: D8` when committing)
+- **Looking back:** Bundle ~770kB initial; acceptable for demo; lazy-loaded animations chunk.
+
 ## Anything else
 
 Known limitation: single demo profile in the UI (schema supports more). Planner time estimates use fixed hours per level step, documented in `internal/learning/level.go`.
