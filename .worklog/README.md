@@ -120,6 +120,22 @@
 - **Commits:** (tag with `Decision: D9` when committing)
 - **Looking back:** Login cannot restore profile fields from server—by design.
 
+### D10. Honor accepted advisor path order
+
+- **When:** post-D9 iteration
+- **Area:** planner / progress / agent feature
+- **Context:** Accepting an advisor proposal saved skip/reorder mutations, then immediately replanned with default topological order and overwrote `path_snapshots`. The dashboard path ignored saved order; Progress added/dropped/moved stayed empty after Accept.
+- **Options considered:** return diff only from accept endpoint; teach `Plan` to infer reorder without persisting; persist accepted key order once and use it when valid against prerequisites.
+- **Choice:** Apply waivers then reorder; save final keys with explicit pre-accept baseline (`previous_json` on `path_snapshots`). Planner `orderPath` honors valid `PathOrderKeys` from snapshot; `diffPath` compares current path to baseline (extends D5). Mark proposal accepted only after mutations succeed.
+- **Why:** Advisor accept must change Learning path order and surface Moved/Dropped on Progress when the user accepts structured proposals.
+- **Agent's role:** `AcceptAdvisor`, store snapshot helpers, planner ordering tests, accept integration test.
+- **Commits:** `effef87`
+- **Looking back:** Progress diff is meaningful right after accept because baseline is frozen; later gap edits promote prior snapshot to baseline when order changes.
+
 ## Anything else
 
 Known limitation: single demo profile in the UI (schema supports more). Planner time estimates use fixed hours per level step, documented in `internal/learning/level.go`.
+
+Dev ergonomics: `npm run dev:api` sources `.env`; `go run ./cmd/server` loads `.env` via `cmd/server/dotenv.go` when present (see `.env.example`).
+
+Gap section polish: filterable add-skill chips, autocomplete and custom skills API, prerequisite **Skip** (waived) with dependents locked in UI; advisor proposal rationale shown without list truncation.

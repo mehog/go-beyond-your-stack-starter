@@ -31,7 +31,8 @@ func (s *Server) handleProfileUpdate(w http.ResponseWriter, r *http.Request) {
 }
 
 type gapRequirementBody struct {
-	GraphSkillID int64 `json:"graphSkillId"`
+	GraphSkillID    int64  `json:"graphSkillId"`
+	CustomSkillName string `json:"customSkillName"`
 }
 
 func (s *Server) handleGapAdd(w http.ResponseWriter, r *http.Request) {
@@ -40,7 +41,10 @@ func (s *Server) handleGapAdd(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if err := s.App.AddGapRequirement(r.Context(), body.GraphSkillID); err != nil {
+	if err := s.App.AddGapRequirement(r.Context(), app.GapRequirementInput{
+		GraphSkillID:    body.GraphSkillID,
+		CustomSkillName: body.CustomSkillName,
+	}); err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}

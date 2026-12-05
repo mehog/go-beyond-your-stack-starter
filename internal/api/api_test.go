@@ -150,10 +150,40 @@ func TestMetaGraphPicks(t *testing.T) {
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, rr)
 	body := rec.Body.String()
-	for _, name := range []string{"Playwright", "Kubernetes", "GraphQL"} {
+	for _, name := range []string{"Playwright", "Kubernetes", "GraphQL", "REST API"} {
 		if !strings.Contains(body, name) {
 			t.Fatalf("missing %q", name)
 		}
+	}
+	if !strings.Contains(body, "graphSkills") {
+		t.Fatal("expected graphSkills in meta")
+	}
+}
+
+func TestGapCustomRequirement(t *testing.T) {
+	handler, apiApp := testAPI(t)
+	rr := postJSON(t, handler, http.MethodPost, "/api/v1/gap/requirements", `{"customSkillName":"Internal CMS"}`)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status %d %s", rr.Code, rr.Body.String())
+	}
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/dashboard", nil)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	body := rec.Body.String()
+	if !strings.Contains(body, "Internal CMS") {
+		t.Fatalf("expected custom skill in dashboard %s", body)
+	}
+	_ = apiApp
+}
+
+func TestDashboardGapAPISkipLocked(t *testing.T) {
+	handler, _ := testAPI(t)
+	rr := httptest.NewRequest(http.MethodGet, "/api/v1/dashboard", nil)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, rr)
+	body := rec.Body.String()
+	if !strings.Contains(body, `"canSkip":false`) || !strings.Contains(body, "Required by REST API") {
+		t.Fatalf("expected API skip lock in gap, got %s", body)
 	}
 }
 

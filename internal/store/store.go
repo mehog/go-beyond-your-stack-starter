@@ -38,6 +38,7 @@ func (s *Store) migrate() error {
 	if _, err := s.db.Exec(schema); err != nil {
 		return fmt.Errorf("migrate: %w", err)
 	}
+	_, _ = s.db.Exec(`ALTER TABLE path_snapshots ADD COLUMN previous_json TEXT`)
 	return nil
 }
 
@@ -50,15 +51,16 @@ type Profile struct {
 }
 
 type DashboardState struct {
-	Profile         Profile
-	ProfileSkills   map[learning.SkillKey]learning.ProfileSkill
-	Requirements    []learning.Requirement
-	Additions       []learning.Requirement
-	Waivers         map[learning.SkillKey]struct{}
-	Completions     map[learning.SkillKey]struct{}
-	CustomNames     map[int64]string
-	PreviousKeys    []learning.SkillKey
-	PendingProposal *AdvisorProposal
+	Profile          Profile
+	ProfileSkills    map[learning.SkillKey]learning.ProfileSkill
+	Requirements     []learning.Requirement
+	Additions        []learning.Requirement
+	Waivers          map[learning.SkillKey]struct{}
+	Completions      map[learning.SkillKey]struct{}
+	CustomNames      map[int64]string
+	SnapshotKeys     []learning.SkillKey
+	DiffBaselineKeys []learning.SkillKey
+	PendingProposal  *AdvisorProposal
 }
 
 type AdvisorProposal struct {
@@ -206,7 +208,7 @@ func (s *Store) LoadDashboard(ctx context.Context, profileID int64) (*DashboardS
 	if err != nil {
 		return nil, err
 	}
-	prev, err := s.loadSnapshot(ctx, profileID)
+	snapshot, baseline, err := s.loadPathSnapshots(ctx, profileID)
 	if err != nil {
 		return nil, err
 	}
@@ -216,15 +218,16 @@ func (s *Store) LoadDashboard(ctx context.Context, profileID int64) (*DashboardS
 	}
 
 	return &DashboardState{
-		Profile:         p,
-		ProfileSkills:   profileSkills,
-		Requirements:    reqs,
-		Additions:       adds,
-		Waivers:         waivers,
-		Completions:     completions,
-		CustomNames:     customNames,
-		PreviousKeys:    prev,
-		PendingProposal: prop,
+		Profile:          p,
+		ProfileSkills:    profileSkills,
+		Requirements:     reqs,
+		Additions:        adds,
+		Waivers:          waivers,
+		Completions:      completions,
+		CustomNames:      customNames,
+		SnapshotKeys:     snapshot,
+		DiffBaselineKeys: baseline,
+		PendingProposal:  prop,
 	}, nil
 }
 
@@ -323,19 +326,35 @@ func (s *Store) loadCompletions(ctx context.Context, profileID int64) (map[learn
 	return out, rows.Err()
 }
 
-func (s *Store) loadSnapshot(ctx context.Context, profileID int64) ([]learning.SkillKey, error) {
-	var raw sql.NullString
-	if err := s.db.QueryRowContext(ctx, `SELECT snapshot_json FROM path_snapshots WHERE profile_id = ?`, profileID).Scan(&raw); err != nil {
-		if err == sql.ErrNoRows {
-			return nil, nil
+func (s *Store) loadPathSnapshots(ctx context.Context, profileID int64) (snapshot, baseline []learning.SkillKey, err error) {
+	var current, previous sql.NullString
+	err = s.db.QueryRowContext(ctx, `
+		SELECT snapshot_json, previous_json FROM path_snapshots WHERE profile_id = ?`, profileID).
+		Scan(&current, &previous)
+	if err == sql.ErrNoRows {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	if current.Valid {
+		snapshot, err = unmarshalSkillKeys(current.String)
+		if err != nil {
+			return nil, nil, err
 		}
-		return nil, err
 	}
-	if !raw.Valid {
-		return nil, nil
+	if previous.Valid && previous.String != "" {
+		baseline, err = unmarshalSkillKeys(previous.String)
+		if err != nil {
+			return nil, nil, err
+		}
 	}
+	return snapshot, baseline, nil
+}
+
+func unmarshalSkillKeys(raw string) ([]learning.SkillKey, error) {
 	var keys []learning.SkillKey
-	if err := json.Unmarshal([]byte(raw.String), &keys); err != nil {
+	if err := json.Unmarshal([]byte(raw), &keys); err != nil {
 		return nil, err
 	}
 	return keys, nil
@@ -422,17 +441,66 @@ func (s *Store) CompleteStep(ctx context.Context, profileID int64, key learning.
 	return tx.Commit()
 }
 
-func (s *Store) SaveSnapshot(ctx context.Context, profileID int64, keys []learning.SkillKey) error {
-	raw, err := json.Marshal(keys)
+// SavePathOrder persists path order. When baseline is non-nil, previous_json is set to baseline
+// (used when accepting advisor reorder). Otherwise, when order changes, the prior snapshot
+// becomes previous_json.
+func (s *Store) SavePathOrder(ctx context.Context, profileID int64, keys []learning.SkillKey, baseline []learning.SkillKey) error {
+	current, existingBaseline, err := s.loadPathSnapshots(ctx, profileID)
 	if err != nil {
 		return err
 	}
+	newRaw, err := json.Marshal(keys)
+	if err != nil {
+		return err
+	}
+	var prevRaw sql.NullString
+	if baseline != nil {
+		b, err := json.Marshal(baseline)
+		if err != nil {
+			return err
+		}
+		prevRaw = sql.NullString{String: string(b), Valid: true}
+	} else if !skillKeysEqual(current, keys) {
+		if len(current) > 0 {
+			b, err := json.Marshal(current)
+			if err != nil {
+				return err
+			}
+			prevRaw = sql.NullString{String: string(b), Valid: true}
+		} else if len(existingBaseline) > 0 {
+			b, err := json.Marshal(existingBaseline)
+			if err != nil {
+				return err
+			}
+			prevRaw = sql.NullString{String: string(b), Valid: true}
+		}
+	} else if len(existingBaseline) > 0 {
+		b, err := json.Marshal(existingBaseline)
+		if err != nil {
+			return err
+		}
+		prevRaw = sql.NullString{String: string(b), Valid: true}
+	}
 	_, err = s.db.ExecContext(ctx, `
-		INSERT INTO path_snapshots (profile_id, snapshot_json) VALUES (?, ?)
-		ON CONFLICT(profile_id) DO UPDATE SET snapshot_json=excluded.snapshot_json`,
-		profileID, string(raw),
+		INSERT INTO path_snapshots (profile_id, snapshot_json, previous_json) VALUES (?, ?, ?)
+		ON CONFLICT(profile_id) DO UPDATE SET
+			snapshot_json=excluded.snapshot_json,
+			previous_json=excluded.previous_json`,
+		profileID, string(newRaw), prevRaw,
 	)
 	return err
+}
+
+func skillKeysEqual(a, b []learning.SkillKey) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }
 
 func (s *Store) SaveProposal(ctx context.Context, profileID int64, payload []byte) (int64, error) {
@@ -446,17 +514,42 @@ func (s *Store) SaveProposal(ctx context.Context, profileID int64, payload []byt
 	return res.LastInsertId()
 }
 
-func (s *Store) ResolveProposal(ctx context.Context, proposalID int64, status string) ([]byte, error) {
+func (s *Store) PendingProposalPayload(ctx context.Context, proposalID int64) ([]byte, error) {
 	var payload string
-	err := s.db.QueryRowContext(ctx, `SELECT payload_json FROM advisor_proposals WHERE id = ?`, proposalID).Scan(&payload)
-	if err != nil {
-		return nil, err
-	}
-	_, err = s.db.ExecContext(ctx, `UPDATE advisor_proposals SET status = ? WHERE id = ?`, status, proposalID)
+	err := s.db.QueryRowContext(ctx, `
+		SELECT payload_json FROM advisor_proposals WHERE id = ? AND status = 'pending'`, proposalID).
+		Scan(&payload)
 	if err != nil {
 		return nil, err
 	}
 	return []byte(payload), nil
+}
+
+func (s *Store) MarkProposalStatus(ctx context.Context, proposalID int64, status string) error {
+	res, err := s.db.ExecContext(ctx, `
+		UPDATE advisor_proposals SET status = ? WHERE id = ? AND status = 'pending'`, status, proposalID)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+func (s *Store) ResolveProposal(ctx context.Context, proposalID int64, status string) ([]byte, error) {
+	raw, err := s.PendingProposalPayload(ctx, proposalID)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.MarkProposalStatus(ctx, proposalID, status); err != nil {
+		return nil, err
+	}
+	return raw, nil
 }
 
 func (s *Store) ApplyWaiveFromProposal(ctx context.Context, profileID int64, graphID int64) error {

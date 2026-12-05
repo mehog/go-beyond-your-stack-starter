@@ -1,0 +1,32 @@
+.bridge-notes {
+  line-height: 1.55;
+  margin: 0 0 1.25rem;
+}
+
+.proposal-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.proposal-entry {
+  padding-bottom: 1rem;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+
+  &:last-child {
+    padding-bottom: 0;
+    border-bottom: none;
+  }
+}
+
+.proposal-title {
+  margin: 0;
+  font-weight: 500;
+}
+
+.proposal-rationale {
+  margin: 0.5rem 0 0;
+  line-height: 1.55;
+  color: rgba(0, 0, 0, 0.72);
+  overflow-wrap: anywhere;
+}

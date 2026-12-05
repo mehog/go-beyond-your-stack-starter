@@ -42,7 +42,8 @@ type PlanInput struct {
 	Additions     []Requirement
 	Waivers       map[SkillKey]struct{}
 	Completions   map[SkillKey]struct{}
-	PreviousKeys  []SkillKey
+	PathOrderKeys []SkillKey // saved path order (snapshot_json)
+	PreviousKeys  []SkillKey // diff baseline (previous_json)
 }
 
 type PlanResult struct {
@@ -74,16 +75,7 @@ func Plan(in PlanInput) (PlanResult, error) {
 		delete(targets, key)
 	}
 
-	graphRequired := make(map[int64]struct{})
-	for key, lvl := range targets {
-		if key.GraphID == 0 {
-			continue
-		}
-		cur := in.ProfileSkills[key].Level
-		if cur < lvl {
-			graphRequired[key.GraphID] = struct{}{}
-		}
-	}
+	graphRequired := GraphRequiredIDs(in)
 	closure := in.Prereqs.ClosureFor(graphRequired)
 	for id := range closure {
 		key := GraphKey(id)
@@ -194,6 +186,14 @@ func (in PlanInput) buildStep(key SkillKey, target Level) (PathStep, error) {
 }
 
 func (in PlanInput) orderPath(keys []SkillKey, targets map[SkillKey]Level) ([]SkillKey, error) {
+	want := make(map[SkillKey]struct{}, len(keys))
+	for _, k := range keys {
+		want[k] = struct{}{}
+	}
+	if ordered, ok := in.orderFromSavedHint(want); ok {
+		return ordered, nil
+	}
+
 	graphIDs := make([]int64, 0)
 	graphSet := make(map[int64]SkillKey)
 	var customs []SkillKey
@@ -221,6 +221,59 @@ func (in PlanInput) orderPath(keys []SkillKey, targets map[SkillKey]Level) ([]Sk
 	})
 	out = append(out, customs...)
 	return out, nil
+}
+
+func (in PlanInput) orderFromSavedHint(want map[SkillKey]struct{}) ([]SkillKey, bool) {
+	if len(in.PathOrderKeys) == 0 {
+		return nil, false
+	}
+	seen := make(map[SkillKey]struct{})
+	var out []SkillKey
+	for _, k := range in.PathOrderKeys {
+		if _, need := want[k]; !need {
+			continue
+		}
+		if _, dup := seen[k]; dup {
+			continue
+		}
+		seen[k] = struct{}{}
+		out = append(out, k)
+	}
+	var remaining []SkillKey
+	for k := range want {
+		if _, ok := seen[k]; !ok {
+			remaining = append(remaining, k)
+		}
+	}
+	if len(remaining) > 0 {
+		subIn := in
+		subIn.PathOrderKeys = nil
+		tail, err := subIn.orderPath(remaining, nil)
+		if err != nil {
+			return nil, false
+		}
+		out = append(out, tail...)
+	}
+	if len(out) != len(want) {
+		return nil, false
+	}
+	ids := graphIDsFromKeys(out)
+	if len(ids) > 0 {
+		if err := in.Prereqs.ValidateOrder(ids); err != nil {
+			return nil, false
+		}
+	}
+	return out, true
+}
+
+func graphIDsFromKeys(keys []SkillKey) []int64 {
+	var ids []int64
+	for _, k := range keys {
+		if k.GraphID != 0 {
+			ids = append(ids, k.GraphID)
+		}
+	}
+	return ids
 }
 
 func topoSort(pg *PrerequisiteGraph, nodes []int64) ([]int64, error) {

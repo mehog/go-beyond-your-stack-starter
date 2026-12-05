@@ -14,9 +14,9 @@ Requirements: **Go 1.22+**, **Node.js 20+** (for Angular)
 ### API
 
 ```bash
-cp .env.example .env   # optional
-go run ./cmd/server
-# or: npm run dev:api
+cp .env.example .env   # optional; set ADVISOR_MODE=http and LLM_API_KEY for live advisor
+npm run dev:api        # loads `.env` when present, then starts the API
+# or: go run ./cmd/server   # also reads `.env` from the repo root if unset in the shell
 ```
 
 API base: [http://127.0.0.1:8080/api/v1](http://127.0.0.1:8080/api/v1)  
@@ -62,7 +62,7 @@ Uses local `POST /v1/chat/completions` → **503** for the failure story in the 
 | Capability | API | Angular route |
 |---|---|---|
 | Skill profile | `GET /api/v1/dashboard`, `PUT /api/v1/profile` | `/profile` (Material form + skills list) |
-| Gap analysis | dashboard + gap POSTs | `/gap` (chips to add, list + waive) |
+| Gap analysis | dashboard + gap POSTs | `/gap` (add skills, skip requirements) |
 | Learning path | dashboard, `POST /api/v1/path/complete` | `/path` (steps + mark done) |
 | Progress check | dashboard (`diff`, `nextStep`) | `/progress` |
 | Agent advisor | `POST /api/v1/advisor/*` | `/advisor` |

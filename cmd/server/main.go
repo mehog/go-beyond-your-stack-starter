@@ -19,6 +19,10 @@ import (
 )
 
 func main() {
+	if err := loadDotEnv(".env"); err != nil {
+		log.Fatal(err)
+	}
+
 	ctx := context.Background()
 	addr := env("ADDR", ":8080")
 	dbPath := env("DATABASE_PATH", filepath.Join("data", "app.db"))

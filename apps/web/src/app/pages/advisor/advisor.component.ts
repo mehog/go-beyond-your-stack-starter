@@ -1,7 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
-import { MatListModule } from '@angular/material/list';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ApiClient } from '../../core/api-client.service';
@@ -14,11 +13,11 @@ import { PlanErrorComponent } from '../../shared/plan-error.component';
   imports: [
     MatCardModule,
     MatButtonModule,
-    MatListModule,
     MatProgressSpinnerModule,
     PlanErrorComponent,
   ],
   templateUrl: './advisor.component.html',
+  styleUrl: './advisor.component.scss',
 })
 export class AdvisorComponent implements OnInit {
   private readonly api = inject(ApiClient);

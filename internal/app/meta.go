@@ -1,5 +1,11 @@
 package app
 
+import (
+	"sort"
+
+	"github.com/mehog/go-beyond-your-stack/internal/learning"
+)
+
 type NavItemDTO struct {
 	Key   string `json:"key"`
 	Label string `json:"label"`
@@ -12,10 +18,11 @@ type GraphPickDTO struct {
 }
 
 type MetaDTO struct {
-	Nav        []NavItemDTO   `json:"nav"`
-	GraphPicks []GraphPickDTO `json:"graphPicks"`
-	DemoReset  bool           `json:"demoResetEnabled"`
-	GoalTypes  []GoalTypeDTO  `json:"goalTypes"`
+	Nav         []NavItemDTO   `json:"nav"`
+	GraphPicks  []GraphPickDTO `json:"graphPicks"`
+	GraphSkills []GraphPickDTO `json:"graphSkills"`
+	DemoReset   bool           `json:"demoResetEnabled"`
+	GoalTypes   []GoalTypeDTO  `json:"goalTypes"`
 }
 
 type GoalTypeDTO struct {
@@ -40,12 +47,30 @@ func (a *API) Meta() MetaDTO {
 			{Key: "progress", Label: "Progress", Route: "/progress"},
 			{Key: "advisor", Label: "Advisor", Route: "/advisor"},
 		},
-		GraphPicks: append([]GraphPickDTO(nil), defaultGraphPicks...),
-		DemoReset:  a.DemoResetEnabled,
+		GraphPicks:  append([]GraphPickDTO(nil), defaultGraphPicks...),
+		GraphSkills: taxonomyPicks(a.Service.Taxonomy),
+		DemoReset:   a.DemoResetEnabled,
 		GoalTypes: []GoalTypeDTO{
 			{Value: "role", Label: "Role", Description: "Target a new job or title."},
 			{Value: "project", Label: "Project", Description: "Build something specific, like a Go HTTP API."},
 			{Value: "new_stack", Label: "New stack", Description: "Learn a technology outside your comfort zone."},
 		},
 	}
+}
+
+func taxonomyPicks(tax *learning.Taxonomy) []GraphPickDTO {
+	if tax == nil {
+		return nil
+	}
+	out := make([]GraphPickDTO, 0, len(tax.ByID))
+	for _, sk := range tax.ByID {
+		out = append(out, GraphPickDTO{ID: sk.ID, Name: sk.Name})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Name == out[j].Name {
+			return out[i].ID < out[j].ID
+		}
+		return out[i].Name < out[j].Name
+	})
+	return out
 }

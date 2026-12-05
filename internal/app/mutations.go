@@ -48,11 +48,32 @@ func (a *API) UpdateProfile(ctx context.Context, in ProfileUpdate) error {
 	return a.Service.Store.UpdateProfile(ctx, p)
 }
 
-func (a *API) AddGapRequirement(ctx context.Context, graphSkillID int64) error {
-	if graphSkillID == 0 {
-		return errors.New("graphSkillId required")
+type GapRequirementInput struct {
+	GraphSkillID    int64
+	CustomSkillName string
+}
+
+func (a *API) AddGapRequirement(ctx context.Context, in GapRequirementInput) error {
+	hasGraph := in.GraphSkillID != 0
+	hasCustom := strings.TrimSpace(in.CustomSkillName) != ""
+	if hasGraph == hasCustom {
+		return errors.New("provide graphSkillId or customSkillName")
 	}
-	if err := a.Service.Store.AddGraphRequirement(ctx, a.ProfileID, graphSkillID, learning.LevelLearning); err != nil {
+	if hasGraph {
+		if _, ok := a.Service.Taxonomy.ByID[in.GraphSkillID]; !ok {
+			return errors.New("unknown graph skill")
+		}
+		if err := a.Service.Store.AddGraphRequirement(ctx, a.ProfileID, in.GraphSkillID, learning.LevelLearning); err != nil {
+			return err
+		}
+		a.maybeSnapshot(ctx)
+		return nil
+	}
+	customID, err := a.Service.Store.EnsureCustomSkill(ctx, a.ProfileID, in.CustomSkillName)
+	if err != nil {
+		return err
+	}
+	if err := a.Service.Store.AddCustomRequirement(ctx, a.ProfileID, customID, learning.LevelLearning); err != nil {
 		return err
 	}
 	a.maybeSnapshot(ctx)
@@ -103,7 +124,7 @@ func (a *API) ResetDemo(ctx context.Context) (int64, error) {
 }
 
 func (a *API) AcceptAdvisor(ctx context.Context, proposalID int64) error {
-	raw, err := a.Service.Store.ResolveProposal(ctx, proposalID, "accepted")
+	raw, err := a.Service.Store.PendingProposalPayload(ctx, proposalID)
 	if err != nil {
 		return err
 	}
@@ -111,36 +132,50 @@ func (a *API) AcceptAdvisor(ctx context.Context, proposalID int64) error {
 	if err := json.Unmarshal(raw, &payload); err != nil {
 		return err
 	}
+
+	_, resBefore, err := a.Service.PlanForProfile(ctx, a.ProfileID)
+	if err != nil {
+		return err
+	}
+	baseline := KeysFromSteps(resBefore.Path)
+
 	for _, p := range payload.Proposals {
-		switch p.Type {
-		case "waive":
-			st, err := a.Service.LoadProfileState(ctx, a.ProfileID)
-			if err != nil {
-				return err
-			}
-			if err := a.Service.ValidateWaive(st, learning.GraphKey(p.GraphID)); err != nil {
-				return err
-			}
-			if err := a.Service.Store.ApplyWaiveFromProposal(ctx, a.ProfileID, p.GraphID); err != nil {
-				return err
-			}
-		case "reorder":
-			st, res, err := a.Service.PlanForProfile(ctx, a.ProfileID)
-			if err != nil {
-				return err
-			}
-			keys := KeysFromSteps(res.Path)
-			newKeys, err := learning.ApplyReorderProposal(a.Service.Prereqs, keys, p.GraphID, p.AfterGraph)
-			if err != nil {
-				return err
-			}
-			_ = st
-			_ = a.Service.AfterMutation(ctx, a.ProfileID, newKeys)
+		if p.Type != "waive" {
+			continue
+		}
+		st, err := a.Service.LoadProfileState(ctx, a.ProfileID)
+		if err != nil {
+			return err
+		}
+		if err := a.Service.ValidateWaive(st, learning.GraphKey(p.GraphID)); err != nil {
+			return err
+		}
+		if err := a.Service.Store.ApplyWaiveFromProposal(ctx, a.ProfileID, p.GraphID); err != nil {
+			return err
 		}
 	}
-	_, res, _ := a.Service.PlanForProfile(ctx, a.ProfileID)
-	_ = a.Service.AfterMutation(ctx, a.ProfileID, KeysFromSteps(res.Path))
-	return nil
+
+	_, res, err := a.Service.PlanForProfile(ctx, a.ProfileID)
+	if err != nil {
+		return err
+	}
+	finalKeys := KeysFromSteps(res.Path)
+
+	for _, p := range payload.Proposals {
+		if p.Type != "reorder" {
+			continue
+		}
+		newKeys, err := learning.ApplyReorderProposal(a.Service.Prereqs, finalKeys, p.GraphID, p.AfterGraph)
+		if err != nil {
+			return err
+		}
+		finalKeys = newKeys
+	}
+
+	if err := a.Service.SavePathOrderWithBaseline(ctx, a.ProfileID, finalKeys, baseline); err != nil {
+		return err
+	}
+	return a.Service.Store.MarkProposalStatus(ctx, proposalID, "accepted")
 }
 
 func (a *API) RejectAdvisor(ctx context.Context, proposalID int64) error {

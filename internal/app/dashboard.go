@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"strings"
 
 	"github.com/mehog/go-beyond-your-stack/internal/advisor"
 	"github.com/mehog/go-beyond-your-stack/internal/learning"
@@ -24,14 +25,16 @@ type SkillRowDTO struct {
 }
 
 type PathStepDTO struct {
-	SkillKey      string   `json:"skillKey"`
-	GraphSkillID  int64    `json:"graphSkillId,omitempty"`
-	Name          string   `json:"name"`
-	TargetLevel   string   `json:"targetLevel"`
-	CurrentLevel  string   `json:"currentLevel"`
-	Minutes       int      `json:"minutes"`
-	Completed     bool     `json:"completed"`
-	Prerequisites []string `json:"prerequisites,omitempty"`
+	SkillKey          string   `json:"skillKey"`
+	GraphSkillID      int64    `json:"graphSkillId,omitempty"`
+	Name              string   `json:"name"`
+	TargetLevel       string   `json:"targetLevel"`
+	CurrentLevel      string   `json:"currentLevel"`
+	Minutes           int      `json:"minutes"`
+	Completed         bool     `json:"completed"`
+	Prerequisites     []string `json:"prerequisites,omitempty"`
+	CanSkip           *bool    `json:"canSkip,omitempty"`
+	SkipBlockedReason string   `json:"skipBlockedReason,omitempty"`
 }
 
 type PathDiffDTO struct {
@@ -87,6 +90,7 @@ func (a *API) LoadDashboard(ctx context.Context, profileID int64) (DashboardDTO,
 		return out, nil
 	}
 	out.Gap = pathStepsDTO(res.Gap)
+	a.enrichGapSkip(st, out.Gap)
 	out.Path = pathStepsDTO(res.Path)
 	out.Diff = diffDTO(res.Diff)
 	out.TotalMinutes = res.TotalMinutes
@@ -144,6 +148,36 @@ func diffDTO(d learning.PathDiff) PathDiffDTO {
 		Dropped:          d.Dropped,
 		Moved:            d.Moved,
 		RetainedComplete: d.RetainedComplete,
+	}
+}
+
+func (a *API) enrichGapSkip(st *store.DashboardState, gap []PathStepDTO) {
+	in := a.Service.PlanInputFromState(st)
+	graphReq := learning.GraphRequiredIDs(in)
+	for i := range gap {
+		key, err := learning.ParseSkillKey(gap[i].SkillKey)
+		if err != nil {
+			continue
+		}
+		if err := a.Service.ValidateWaive(st, key); err != nil {
+			no := false
+			gap[i].CanSkip = &no
+			if key.GraphID != 0 {
+				deps := a.Service.Prereqs.HardDependents(graphReq, key.GraphID)
+				if len(deps) > 0 {
+					names := make([]string, len(deps))
+					for j, id := range deps {
+						names[j] = a.Service.Taxonomy.Name(learning.GraphKey(id), st.CustomNames)
+					}
+					gap[i].SkipBlockedReason = "Required by " + strings.Join(names, ", ")
+					continue
+				}
+			}
+			gap[i].SkipBlockedReason = strings.TrimPrefix(err.Error(), "cannot waive ")
+		} else {
+			yes := true
+			gap[i].CanSkip = &yes
+		}
 	}
 }
 

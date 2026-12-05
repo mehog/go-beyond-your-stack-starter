@@ -32,7 +32,8 @@ func (s *Service) PlanInputFromState(st *store.DashboardState) learning.PlanInpu
 		Additions:     st.Additions,
 		Waivers:       st.Waivers,
 		Completions:   st.Completions,
-		PreviousKeys:  st.PreviousKeys,
+		PathOrderKeys: st.SnapshotKeys,
+		PreviousKeys:  st.DiffBaselineKeys,
 	}
 }
 
@@ -57,7 +58,11 @@ func (s *Service) PlanForProfile(ctx context.Context, profileID int64) (*store.D
 }
 
 func (s *Service) AfterMutation(ctx context.Context, profileID int64, newKeys []learning.SkillKey) error {
-	return s.Store.SaveSnapshot(ctx, profileID, newKeys)
+	return s.Store.SavePathOrder(ctx, profileID, newKeys, nil)
+}
+
+func (s *Service) SavePathOrderWithBaseline(ctx context.Context, profileID int64, newKeys, baseline []learning.SkillKey) error {
+	return s.Store.SavePathOrder(ctx, profileID, newKeys, baseline)
 }
 
 func (s *Service) ProfileSummary(st *store.DashboardState) string {

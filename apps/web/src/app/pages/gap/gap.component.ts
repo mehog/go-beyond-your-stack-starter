@@ -1,7 +1,11 @@
-import { Component, OnInit, computed, inject } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { MatListModule } from '@angular/material/list';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -15,9 +19,13 @@ import { PlanErrorComponent } from '../../shared/plan-error.component';
   selector: 'app-gap',
   standalone: true,
   imports: [
+    ReactiveFormsModule,
+    MatAutocompleteModule,
     MatCardModule,
     MatButtonModule,
     MatChipsModule,
+    MatFormFieldModule,
+    MatInputModule,
     MatListModule,
     MatProgressSpinnerModule,
     PlanErrorComponent,
@@ -29,7 +37,56 @@ export class GapComponent implements OnInit {
   private readonly api = inject(ApiClient);
   private readonly snackBar = inject(MatSnackBar);
 
-  readonly graphPicks = computed(() => this.meta.meta()?.graphPicks ?? []);
+  readonly skillSearch = new FormControl('', { nonNullable: true });
+  readonly customSkillName = new FormControl('', { nonNullable: true });
+  readonly skillSearchText = signal('');
+
+  readonly gapGraphIds = computed(() => {
+    const d = this.dashboard.data();
+    if (!d) {
+      return new Set<number>();
+    }
+    const ids = new Set<number>();
+    for (const step of d.gap) {
+      if (step.graphSkillId) {
+        ids.add(step.graphSkillId);
+      }
+    }
+    return ids;
+  });
+
+  readonly addablePicks = computed(() => {
+    const inGap = this.gapGraphIds();
+    return (this.meta.meta()?.graphPicks ?? []).filter((p) => !inGap.has(p.id));
+  });
+
+  readonly filteredGraphSkills = computed(() => {
+    const inGap = this.gapGraphIds();
+    const q = this.skillSearchText().trim().toLowerCase();
+    const skills = this.meta.meta()?.graphSkills ?? [];
+    const out: { id: number; name: string }[] = [];
+    for (const sk of skills) {
+      if (inGap.has(sk.id)) {
+        continue;
+      }
+      if (q && !sk.name.toLowerCase().includes(q)) {
+        continue;
+      }
+      out.push(sk);
+      if (out.length >= 25) {
+        break;
+      }
+    }
+    return out;
+  });
+
+  readonly showAddSkillCard = computed(() => {
+    if (this.addablePicks().length > 0) {
+      return true;
+    }
+    const skills = this.meta.meta()?.graphSkills ?? [];
+    return skills.length > this.gapGraphIds().size;
+  });
 
   constructor(
     readonly dashboard: DashboardService,
@@ -38,25 +95,46 @@ export class GapComponent implements OnInit {
 
   ngOnInit(): void {
     void this.dashboard.refresh();
+    this.skillSearch.valueChanges.subscribe((v) => this.skillSearchText.set(v));
   }
 
-  waive(step: PathStep): void {
+  skip(step: PathStep): void {
     const id = step.graphSkillId;
-    if (!id) {
+    if (!id || step.canSkip === false) {
       return;
     }
     this.api
       .waiveGap(id)
       .then(() => this.dashboard.refresh())
-      .then(() => this.snackBar.open('Requirement waived', 'OK', { duration: 3000 }))
+      .then(() => this.snackBar.open('Skipped for your plan', 'OK', { duration: 3000 }))
       .catch((e: Error) => this.snackBar.open(e.message, 'Dismiss', { duration: 5000 }));
   }
 
   addPick(id: number): void {
     this.api
-      .addGapRequirement(id)
+      .addGapRequirement({ graphSkillId: id })
       .then(() => this.dashboard.refresh())
       .then(() => this.snackBar.open('Skill added to gap', 'OK', { duration: 3000 }))
+      .catch((e: Error) => this.snackBar.open(e.message, 'Dismiss', { duration: 5000 }));
+  }
+
+  addGraphSkill(id: number): void {
+    this.skillSearch.setValue('');
+    this.addPick(id);
+  }
+
+  addCustom(): void {
+    const name = this.customSkillName.value.trim();
+    if (!name) {
+      return;
+    }
+    this.api
+      .addGapRequirement({ customSkillName: name })
+      .then(() => {
+        this.customSkillName.setValue('');
+        return this.dashboard.refresh();
+      })
+      .then(() => this.snackBar.open('Custom skill added to gap', 'OK', { duration: 3000 }))
       .catch((e: Error) => this.snackBar.open(e.message, 'Dismiss', { duration: 5000 }));
   }
 }

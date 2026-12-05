@@ -1,6 +1,9 @@
 package learning
 
-import "fmt"
+import (
+	"fmt"
+	"sort"
+)
 
 // Edge is a hard prerequisite: Before must be satisfied before After.
 type Edge struct {
@@ -120,12 +123,25 @@ func (pg *PrerequisiteGraph) ValidateOrder(order []int64) error {
 }
 
 func (pg *PrerequisiteGraph) HasHardDependent(required map[int64]struct{}, waiveID int64) bool {
+	return len(pg.HardDependents(required, waiveID)) > 0
+}
+
+// HardDependents lists required graph skills that still depend on waiveID as a hard prerequisite.
+func (pg *PrerequisiteGraph) HardDependents(required map[int64]struct{}, waiveID int64) []int64 {
+	var out []int64
+	seen := make(map[int64]struct{})
 	for id := range required {
 		for _, b := range pg.before[id] {
 			if b == waiveID {
-				return true
+				if _, ok := seen[id]; ok {
+					continue
+				}
+				seen[id] = struct{}{}
+				out = append(out, id)
+				break
 			}
 		}
 	}
-	return false
+	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
+	return out
 }

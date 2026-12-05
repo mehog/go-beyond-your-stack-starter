@@ -5,15 +5,45 @@
   } @else {
     @if (dashboard.data(); as d) {
     <app-plan-error [message]="d.planError ?? ''"></app-plan-error>
-    @if (graphPicks().length) {
+    @if (showAddSkillCard()) {
       <mat-card appearance="outlined" class="section-card">
         <mat-card-header><mat-card-title>Add skill</mat-card-title></mat-card-header>
         <mat-card-content>
-          <mat-chip-set>
-            @for (pick of graphPicks(); track pick.id) {
-              <mat-chip (click)="addPick(pick.id)">{{ pick.name }} +</mat-chip>
-            }
-          </mat-chip-set>
+          @if (addablePicks().length) {
+            <mat-chip-set class="pick-chips">
+              @for (pick of addablePicks(); track pick.id) {
+                <mat-chip (click)="addPick(pick.id)">{{ pick.name }} +</mat-chip>
+              }
+            </mat-chip-set>
+          }
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Search graph skills</mat-label>
+            <input
+              matInput
+              [formControl]="skillSearch"
+              [matAutocomplete]="skillAuto"
+              placeholder="Type a skill name"
+            />
+            <mat-autocomplete #skillAuto="matAutocomplete" (optionSelected)="addGraphSkill($event.option.value)">
+              @for (sk of filteredGraphSkills(); track sk.id) {
+                <mat-option [value]="sk.id">{{ sk.name }}</mat-option>
+              }
+            </mat-autocomplete>
+          </mat-form-field>
+          <div class="custom-row">
+            <mat-form-field appearance="outline" class="custom-field">
+              <mat-label>Custom skill name</mat-label>
+              <input matInput [formControl]="customSkillName" (keyup.enter)="addCustom()" />
+            </mat-form-field>
+            <button
+              mat-stroked-button
+              type="button"
+              (click)="addCustom()"
+              [disabled]="!customSkillName.value.trim()"
+            >
+              Add custom
+            </button>
+          </div>
         </mat-card-content>
       </mat-card>
     }
@@ -28,8 +58,19 @@
               <mat-list-item>
                 <span matListItemTitle>{{ item.name }}</span>
                 <span matListItemLine>{{ item.currentLevel }} → {{ item.targetLevel }}</span>
+                @if (item.skipBlockedReason) {
+                  <span matListItemLine class="skip-note">{{ item.skipBlockedReason }}</span>
+                }
                 @if (item.graphSkillId) {
-                  <button mat-stroked-button matListItemMeta type="button" (click)="waive(item)">Waive</button>
+                  <button
+                    mat-stroked-button
+                    matListItemMeta
+                    type="button"
+                    (click)="skip(item)"
+                    [disabled]="item.canSkip === false"
+                  >
+                    Skip
+                  </button>
                 }
               </mat-list-item>
             }

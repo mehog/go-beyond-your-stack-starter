@@ -9,15 +9,20 @@
         <mat-card appearance="outlined">
           <mat-card-header><mat-card-title>Proposal</mat-card-title></mat-card-header>
           <mat-card-content>
-            <p>{{ d.pendingProposal.bridge_notes }}</p>
-            <mat-list>
+            <p class="bridge-notes">{{ d.pendingProposal.bridge_notes }}</p>
+            <div class="proposal-entries">
               @for (p of d.pendingProposal.proposals; track $index) {
-                <mat-list-item>
-                  <span matListItemTitle>{{ p.type }} @if (p.graph_id) { (skill {{ p.graph_id }}) }</span>
-                  <span matListItemLine>{{ p.rationale }}</span>
-                </mat-list-item>
+                <div class="proposal-entry">
+                  <p class="proposal-title">
+                    {{ p.type === 'waive' ? 'Skip' : p.type }}
+                    @if (p.graph_id) {
+                      (skill {{ p.graph_id }})
+                    }
+                  </p>
+                  <p class="proposal-rationale">{{ p.rationale }}</p>
+                </div>
               }
-            </mat-list>
+            </div>
           </mat-card-content>
           <mat-card-actions>
             <button mat-flat-button color="primary" type="button" (click)="accept(d.proposalId!)">Accept</button>

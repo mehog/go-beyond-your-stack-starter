@@ -26,6 +26,8 @@ export interface PathStep {
   minutes: number;
   completed: boolean;
   prerequisites?: string[];
+  canSkip?: boolean;
+  skipBlockedReason?: string;
 }
 
 export interface PathDiff {
@@ -67,6 +69,7 @@ export interface Dashboard {
 export interface Meta {
   nav: { key: string; label: string; route: string }[];
   graphPicks: { id: number; name: string }[];
+  graphSkills: { id: number; name: string }[];
   demoResetEnabled: boolean;
   goalTypes: { value: string; label: string; description: string }[];
 }

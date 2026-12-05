@@ -69,7 +69,8 @@ CREATE TABLE IF NOT EXISTS completions (
 
 CREATE TABLE IF NOT EXISTS path_snapshots (
 	profile_id INTEGER PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
-	snapshot_json TEXT NOT NULL
+	snapshot_json TEXT NOT NULL,
+	previous_json TEXT
 );
 
 CREATE TABLE IF NOT EXISTS advisor_proposals (

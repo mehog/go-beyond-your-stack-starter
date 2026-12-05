@@ -59,12 +59,12 @@ export class ApiClient {
     ).then(() => undefined);
   }
 
-  addGapRequirement(graphSkillId: number): Promise<void> {
+  addGapRequirement(opts: { graphSkillId?: number; customSkillName?: string }): Promise<void> {
     return this.data(
       firstValueFrom(
         this.http.post<ApiEnvelope<{ status: string }>>(
           `${environment.apiBase}/gap/requirements`,
-          { graphSkillId },
+          opts,
           { withCredentials: true },
         ),
       ),

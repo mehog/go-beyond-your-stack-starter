@@ -15,8 +15,8 @@ This project was built with Cursor Agent (Composer) using this repository’s in
 ## Useful commands
 
 ```bash
-go run ./cmd/server              # API on :8080
-npm run dev:api                  # same, from repo root
+go run ./cmd/server              # API on :8080; reads `.env` if present
+npm run dev:api                  # sources `.env` then same (repo root)
 npm run dev:web                  # Angular on :4200 (proxies /api)
 
 ADVISOR_MODE=demo_fail go run ./cmd/server
