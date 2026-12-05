@@ -129,7 +129,7 @@
 - **Choice:** Apply waivers then reorder; save final keys with explicit pre-accept baseline (`previous_json` on `path_snapshots`). Planner `orderPath` honors valid `PathOrderKeys` from snapshot; `diffPath` compares current path to baseline (extends D5). Mark proposal accepted only after mutations succeed.
 - **Why:** Advisor accept must change Learning path order and surface Moved/Dropped on Progress when the user accepts structured proposals.
 - **Agent's role:** `AcceptAdvisor`, store snapshot helpers, planner ordering tests, accept integration test.
-- **Commits:** `effef87`
+- **Commits:** `c9f2f88`
 - **Looking back:** Progress diff is meaningful right after accept because baseline is frozen; later gap edits promote prior snapshot to baseline when order changes.
 
 ## Anything else
