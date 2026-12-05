@@ -20,7 +20,8 @@ export interface SkillRow {
 }
 
 export interface ProfileSkillUpdate {
-  graphSkillId: number;
+  graphSkillId?: number;
+  customSkillName?: string;
   level: string;
   years: number;
 }
@@ -29,6 +30,7 @@ export interface PathStep {
   skillKey: string;
   graphSkillId?: number;
   name: string;
+  task?: string;
   targetLevel: string;
   currentLevel: string;
   minutes: number;
@@ -65,9 +67,12 @@ export interface Dashboard {
   profile: Profile;
   profileSkills: SkillRow[];
   gap: PathStep[];
+  atTarget?: PathStep[];
+  waivedSkills?: PathStep[];
   path: PathStep[];
   nextStep?: PathStep | null;
   diff: PathDiff;
+  planHistory?: string[];
   totalMinutes: number;
   remainingMinutes: number;
   daysEstimate: number;

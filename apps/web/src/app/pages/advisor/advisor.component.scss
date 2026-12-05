@@ -1,60 +1,61 @@
-.bridge-notes {
-  line-height: 1.55;
-  margin: 0 0 1.25rem;
+.proposal-card {
+  border-top: 3px solid var(--bs-accent);
 }
 
-.proposal-heading {
-  margin: 0 0 1rem;
-  font-size: 1.125rem;
-  font-weight: 500;
+.proposal-title {
+  margin: 0.65rem 0 0.35rem;
+  font-size: 1.35rem;
+  letter-spacing: -0.02em;
 }
 
 .path-preview {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1rem;
-  margin-bottom: 1.25rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin: 1rem 0;
+
+  @media (max-width: 600px) {
+    grid-template-columns: 1fr;
+  }
 
   h3 {
-    margin: 0 0 0.5rem;
-    font-size: 0.875rem;
-    font-weight: 500;
-    text-transform: uppercase;
-    letter-spacing: 0.02em;
-    color: rgba(0, 0, 0, 0.6);
+    margin: 0 0 0.35rem;
+    font-size: 0.95rem;
   }
 
   ol {
     margin: 0;
     padding-left: 1.25rem;
-    line-height: 1.45;
+    font-size: 0.875rem;
   }
 }
 
-.proposal-entries {
+.path-preview-col.after {
+  background: var(--bs-green-light);
+  border: 1px solid var(--bs-line);
+  border-radius: 8px;
+  padding: 0.75rem;
+}
+
+.path-preview-col:not(.after) {
+  border: 1px solid var(--bs-line);
+  border-radius: 8px;
+  padding: 0.75rem;
+}
+
+.loading-row {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 1rem;
 }
 
-.proposal-entry {
-  padding-bottom: 1rem;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
-
-  &:last-child {
-    padding-bottom: 0;
-    border-bottom: none;
-  }
-}
-
-.proposal-title {
-  margin: 0;
-  font-weight: 500;
+.actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: 0.75rem;
 }
 
 .proposal-rationale {
   margin: 0.5rem 0 0;
-  line-height: 1.55;
-  color: rgba(0, 0, 0, 0.72);
-  overflow-wrap: anywhere;
 }

@@ -1,32 +1,107 @@
 <div class="page">
-  <h1>Overview</h1>
   @if (dashboard.loading() && !dashboard.data()) {
     <mat-spinner diameter="40"></mat-spinner>
   } @else {
     @if (dashboard.data(); as d) {
-    <app-plan-error [message]="d.planError ?? ''"></app-plan-error>
-    <div class="cards">
-      <mat-card appearance="outlined">
-        <mat-card-header>
-          <mat-card-title>{{ d.profile.displayName }}</mat-card-title>
-          <mat-card-subtitle>{{ d.profile.goalText }}</mat-card-subtitle>
-        </mat-card-header>
-        <mat-card-content>
-          <mat-chip-set>
-            <mat-chip>{{ d.profile.goalType }}</mat-chip>
-            <mat-chip>{{ d.profile.dailyBudgetMinutes }} min/day</mat-chip>
-          </mat-chip-set>
-          <p class="stat">Gaps: {{ d.gap.length }} · Path steps: {{ d.path.length }}</p>
+      <app-plan-error [message]="d.planError ?? ''"></app-plan-error>
+      <div class="page-head">
+        <div>
+          <h1>Overview</h1>
+          <p class="sub">Your goal, progress, and next step in one place.</p>
+        </div>
+        <a mat-stroked-button routerLink="/path">Open learning path</a>
+      </div>
+
+      <section class="hero">
+        <div>
+          <span class="label-upper">Current goal</span>
+          <h2>{{ d.profile.goalText }}</h2>
+          <p>{{ d.profile.goalType }} · {{ d.profile.dailyBudgetMinutes }} min/day</p>
+          <a mat-flat-button color="primary" routerLink="/path" class="hero-cta">Continue learning</a>
+        </div>
+        <div class="hero-snapshot">
+          <p class="label-upper">Path progress</p>
+          <strong>{{ completedCount(d) }} of {{ d.path.length }} complete</strong>
           <mat-progress-bar mode="determinate" [value]="d.pathProgressPercent"></mat-progress-bar>
-          <p class="muted">~{{ d.remainingMinutes }} min left (~{{ d.daysEstimate }} days)</p>
-        </mat-card-content>
-        <mat-card-actions>
-          <a mat-button routerLink="/profile">Edit profile</a>
-          <a mat-button routerLink="/gap">Gap analysis</a>
-          <a mat-button routerLink="/path">Learning path</a>
-        </mat-card-actions>
-      </mat-card>
-    </div>
+          <p class="small muted" style="margin-top: 0.5rem">
+            @if (d.nextStep) {
+              Up next · {{ d.nextStep.name }}
+            } @else if (d.path.length) {
+              Review your path or update your goal
+            } @else {
+              Add skills in Gap analysis to build a path
+            }
+          </p>
+        </div>
+      </section>
+
+      <div class="tiles">
+        <div class="tile">
+          <strong>{{ formatMinutes(d.remainingMinutes) }}</strong>
+          <span class="small muted">Estimated time left</span>
+        </div>
+        <div class="tile">
+          <strong>{{ d.daysEstimate }} {{ d.daysEstimate === 1 ? 'day' : 'days' }}</strong>
+          <span class="small muted">At your daily budget</span>
+        </div>
+        <div class="tile">
+          <strong>{{ d.profileSkills.length }}</strong>
+          <span class="small muted">Skills in profile</span>
+        </div>
+      </div>
+
+      <div class="columns">
+        <div class="workspace-card">
+          <header class="workspace-card-head">
+            <h2>Learning path</h2>
+            <a mat-button routerLink="/path">View path</a>
+          </header>
+          @if (d.path.length) {
+            <ol class="path-steps">
+              @for (step of pathPreview(d); track step.skillKey) {
+                <li
+                  class="path-step"
+                  [class.path-step--done]="step.completed"
+                  [class.path-step--next]="d.nextStep?.skillKey === step.skillKey"
+                >
+                  <span
+                    class="path-marker"
+                    [class.path-marker--done]="step.completed"
+                    [class.path-marker--next]="d.nextStep?.skillKey === step.skillKey"
+                    aria-hidden="true"
+                  >
+                    @if (step.completed) {
+                      ✓
+                    } @else {
+                      {{ $index + 1 }}
+                    }
+                  </span>
+                  <div class="path-main">
+                    <span class="path-name">{{ step.name }}</span>
+                    <span class="path-meta">{{ step.minutes }} min</span>
+                  </div>
+                </li>
+              }
+            </ol>
+          } @else {
+            <div class="workspace-card-body">
+              <p class="muted">Add required skills in Gap analysis to build a path.</p>
+            </div>
+          }
+        </div>
+        <div class="workspace-card">
+          <header class="workspace-card-head"><h2>Review your plan</h2></header>
+          <div class="workspace-card-body">
+            <p class="muted small">
+              Compare your current skills with your goal, or ask the Advisor to suggest a change.
+            </p>
+            <div style="margin-top: 0.75rem; display: flex; gap: 0.5rem; flex-wrap: wrap">
+              <a mat-flat-button color="primary" routerLink="/gap">Review gaps</a>
+              <a mat-stroked-button routerLink="/advisor">Open Advisor</a>
+            </div>
+          </div>
+        </div>
+      </div>
     } @else if (dashboard.error()) {
       <p>{{ dashboard.error() }}</p>
     }

@@ -23,6 +23,7 @@ func (s *Server) Mount(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/v1/profile/skills", s.handleProfileSkillDelete)
 	mux.HandleFunc("POST /api/v1/gap/requirements", s.handleGapAdd)
 	mux.HandleFunc("POST /api/v1/gap/waivers", s.handleGapWaive)
+	mux.HandleFunc("DELETE /api/v1/gap/waivers", s.handleGapRestore)
 	mux.HandleFunc("POST /api/v1/path/complete", s.handleComplete)
 	mux.HandleFunc("POST /api/v1/advisor/request", s.handleAdvisorRequest)
 	mux.HandleFunc("POST /api/v1/advisor/accept", s.handleAdvisorAccept)

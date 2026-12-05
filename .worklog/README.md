@@ -46,7 +46,7 @@
 - **Why:** Core capabilities must work with the model off.
 - **Agent's role:** Implemented schema, seed data, and planner inputs.
 - **Commits:** `7e452e0`
-- **Looking back:** Role, project, and new_stack templates in `internal/learning/goal_templates.go`; welcome finish applies the chosen template once (`applyGoalTemplate`); Profile saves later only change labels. Free-text editing gated on `aiGoalEnabled` (D11); requirements still template-based until LLM mapping exists.
+- **Looking back:** Role, project, and new_stack templates in `internal/learning/goal_templates.go`; welcome finish applies the chosen template once (`applyGoalTemplate`); Profile saves later only change labels. Free-text editing gated on `aiGoalEnabled` (D11). **D14:** `EffectiveTargets` merges template requirements with user additions; per-key additions **override** template levels for gap/planner inputs. LLM text→requirements mapping still deferred when `aiGoalEnabled`.
 
 ### D4. Taxonomy vs prerequisite graph
 
@@ -70,7 +70,7 @@
 - **Why:** Clear “progress check” story in the UI.
 - **Agent's role:** Planner diff + snapshot persistence.
 - **Commits:** `7e452e0`
-- **Looking back:** Same.
+- **Looking back:** Snapshot diff unchanged. **D14:** capped `plan_change_events` feed human-readable `planHistory` on dashboard/Progress alongside structural diff (added/dropped/moved).
 
 ### D6. Constrained LLM advisor and 503 demo failure
 
@@ -106,7 +106,7 @@
 - **Why:** Faster delivery of nav, cards, lists, forms, snackbars, and responsive sidenav for all hackathon capabilities in the SPA.
 - **Agent's role:** Shell refactor + six routed section components wired to existing JSON API.
 - **Commits:** (tag with `Decision: D8` when committing)
-- **Looking back:** Bundle ~770kB initial; acceptable for demo; lazy-loaded animations chunk.
+- **Looking back:** **D13** replaced azure-blue prebuilt with custom `apps/web/src/theme.scss` + global workspace SCSS while keeping Material components. Initial bundle ~856kB (budget warning); lazy animations chunk unchanged.
 
 ### D9. Minimal email gate and quiz onboarding
 
@@ -156,12 +156,36 @@
 - **Commits:** `89ddbc7`
 - **Looking back:** Waive proposals still supported (e.g. static demo). One reorder per request in HTTP mode; illegal model output is dropped at finalize.
 
+### D13. BeyondStack visual redesign and shell UX
+
+- **When:** post-D12 iteration
+- **Area:** UI
+- **Context:** Hackathon SPA needed a cohesive product skin (reference BeyondStack layout), readable dark rail, workspace cards on all sections, and stable shell routing after a blank-app regression.
+- **Options considered:** tweak azure-blue Material only; Tailwind rewrite; custom SCSS tokens on top of Material 19.
+- **Choice:** Custom theme (`theme.scss`, Inter), shared `workspace-card` patterns in `styles.scss`, redesigned Overview/Gap/Path/Progress/Advisor/Profile pages. Shell: dark sidenav, breadcrumb header with path pill and account menu (icons); **Skill profile** link in account menu rather than main rail; demo reset confirmation dialog; lifecycle-safe breadcrumb titles (`NavigationEnd` + optional child snapshot). Retain responsive `over` sidenav on handset.
+- **Why:** Match demo narrative and information architecture without abandoning Material forms, dialogs, and lists.
+- **Agent's role:** Angular layout/pages/styles; `shell.component.spec.ts` for route title and breakpoint drawer behavior.
+- **Commits:** (this commit)
+- **Looking back:** Shell padding and nav label contrast tuned after first pass. Rendering outage was eager route-title lookup before child snapshot existed—not an API failure.
+
+### D14. Dashboard and gap API parity for the redesign
+
+- **When:** post-D12 iteration
+- **Area:** data / API / UI
+- **Context:** Redesigned UI expected richer dashboard payload (at-target vs gap skills, waived list, plan timeline, per-step tasks) and gap actions aligned with store mutations.
+- **Options considered:** compute extras only in Angular; extend `/api/v1/dashboard` and gap endpoints; LLM-generated step copy.
+- **Choice:** `learning.EffectiveTargets` for planner/gap; upsert user requirement rows with optional `targetLevel`; waive/restore by `skillKey` and `DELETE /api/v1/gap/waivers`. Dashboard adds `atTarget`, `waivedSkills`, `planHistory`, and `task` on path steps from embedded `skill_tasks.json`. `plan_change_events` table (cap 50) with messages appended on mutations via `plan_log.go`. Profile custom skills: store upsert/delete by key.
+- **Why:** Deterministic, demo-safe data for all redesigned surfaces without new LLM dependencies.
+- **Agent's role:** Go store/migrations/app/api + Angular `api.ts` / section components.
+- **Commits:** (this commit)
+- **Looking back:** Extends D3 and D5. Existing DBs may need demo reset after migrations; duplicate custom vs graph skill rows in UI is a known hardening follow-up.
+
 ## Anything else
 
 Known limitation: single demo profile in the UI (schema supports more). Planner time estimates use fixed hours per level step, documented in `internal/learning/level.go`.
 
 Dev ergonomics: `npm run dev:api` sources `.env`; `go run ./cmd/server` loads `.env` via `cmd/server/dotenv.go` when present (see `.env.example`).
 
-Gap section polish: filterable add-skill chips, autocomplete and custom skills API, prerequisite **Skip** (waived) with dependents locked in UI; advisor proposal rationale shown without list truncation.
+Gap UI: sections for below target, at target, skipped (waived), and goal requirements; waive/restore wired to API. Path lists steps with embedded tasks and next-step row styling. Progress shows plan history strings plus structural diff. Advisor uses redesigned workspace cards and D12 preview fields.
 
-Path page highlights `dashboard.nextStep` with a next-step card and row highlight. Advisor proposal lines use taxonomy names from meta (preview title/before/after when D12 enrichment is present).
+Shell regression tests use a stub `BreakpointObserver` (headless Karma can still disconnect in some environments).

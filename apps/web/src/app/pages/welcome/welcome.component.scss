@@ -2,7 +2,8 @@
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--mat-app-background-color, #fafafa);
+  background: var(--bs-paper);
+  color: var(--bs-ink);
 }
 
 .onboard-landing {

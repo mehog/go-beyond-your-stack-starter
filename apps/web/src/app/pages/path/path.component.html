@@ -1,75 +1,125 @@
 <div class="page">
-  <h1>Learning path</h1>
   @if (dashboard.loading() && !dashboard.data()) {
     <mat-spinner diameter="40"></mat-spinner>
   } @else {
     @if (dashboard.data(); as d) {
       <app-plan-error [message]="d.planError ?? ''"></app-plan-error>
-      <p class="muted">
-        ~{{ d.remainingMinutes }} minutes remaining (~{{ d.daysEstimate }} days at
-        {{ d.profile.dailyBudgetMinutes }} min/day).
-      </p>
-      <mat-card appearance="outlined" class="next-step-card">
-        <mat-card-header>
-          <mat-card-title>Next step</mat-card-title>
-        </mat-card-header>
-        <mat-card-content>
-          @if (d.nextStep) {
-            <div class="next-step-row">
-              <p class="next-step-text">
-                <strong>{{ d.nextStep.name }}</strong> — {{ d.nextStep.minutes }} minutes
-              </p>
-              <button
-                mat-flat-button
-                color="primary"
-                type="button"
-                class="path-mark-done"
-                (click)="complete(d.nextStep)"
-              >
-                Mark done
-              </button>
+      <div class="page-head">
+        <div>
+          <h1>Learning path</h1>
+          <p class="sub">Goal · {{ d.profile.goalText }}</p>
+        </div>
+        <a mat-stroked-button routerLink="/advisor">Ask Advisor</a>
+      </div>
+
+      <div class="tiles">
+        <div class="tile">
+          <strong>{{ completedCount(d) }} / {{ d.path.length }}</strong>
+          <span class="small muted">Steps complete</span>
+        </div>
+        <div class="tile">
+          <strong>{{ formatMinutes(d.remainingMinutes) }}</strong>
+          <span class="small muted">Time remaining</span>
+        </div>
+        <div class="tile">
+          <strong>{{ d.daysEstimate }} {{ d.daysEstimate === 1 ? 'day' : 'days' }}</strong>
+          <span class="small muted">At {{ d.profile.dailyBudgetMinutes }} min/day</span>
+        </div>
+      </div>
+
+      <mat-progress-bar mode="determinate" [value]="d.pathProgressPercent" style="margin-bottom: 1rem"></mat-progress-bar>
+
+      <div class="columns">
+        <section class="workspace-card">
+          <header class="workspace-card-head"><h2>Your steps</h2></header>
+          @if (d.path.length) {
+            <div class="workspace-card-body">
+            <ol class="path-steps">
+              @for (step of d.path; track step.skillKey; let i = $index) {
+                <li
+                  class="path-step"
+                  [class.path-step--done]="step.completed"
+                  [class.path-step--next]="d.nextStep?.skillKey === step.skillKey"
+                >
+                  <span
+                    class="path-marker"
+                    [class.path-marker--done]="step.completed"
+                    [class.path-marker--next]="d.nextStep?.skillKey === step.skillKey"
+                    aria-hidden="true"
+                  >
+                    @if (step.completed) {
+                      ✓
+                    } @else {
+                      {{ i + 1 }}
+                    }
+                  </span>
+                  <div class="path-main">
+                    <span class="path-name">{{ step.name }}</span>
+                    @if (step.task) {
+                      <p class="path-task">{{ step.task }}</p>
+                    }
+                    <span class="path-meta">{{ step.minutes }} min</span>
+                  </div>
+                  @if (!step.completed) {
+                    <button
+                      mat-flat-button
+                      color="primary"
+                      type="button"
+                      (click)="complete(step)"
+                    >
+                      Mark done
+                    </button>
+                  }
+                </li>
+              }
+            </ol>
             </div>
           } @else {
-            <p class="next-step-empty">All steps complete for the current goal.</p>
+            <div class="workspace-card-body">
+              <p class="muted">Open Gap analysis to add skills to your goal.</p>
+              <a mat-button routerLink="/gap">Review gaps</a>
+            </div>
           }
-        </mat-card-content>
-      </mat-card>
-      <mat-card appearance="outlined" class="path-card">
-        <mat-card-content>
-          <ol class="path-steps">
-            @for (step of d.path; track step.skillKey) {
-              <li
-                class="path-step"
-                [class.path-step--done]="step.completed"
-                [class.path-step--next]="d.nextStep?.skillKey === step.skillKey"
-              >
-                <span class="path-status" aria-hidden="true">
-                  @if (step.completed) {
-                    <mat-icon color="primary">check_circle</mat-icon>
-                  } @else {
-                    <mat-icon>radio_button_unchecked</mat-icon>
-                  }
-                </span>
-                <div class="path-main">
-                  <span class="path-name">{{ step.name }}</span>
-                  <span class="path-meta">{{ step.minutes }} min</span>
-                </div>
-                @if (!step.completed) {
-                  <button
-                    mat-flat-button
-                    color="primary"
-                    type="button"
-                    class="path-mark-done"
-                    (click)="complete(step)"
-                  >
-                    Mark done
-                  </button>
+        </section>
+
+        <div class="stack">
+          <section class="workspace-card">
+            <header class="workspace-card-head">
+              <h2>{{ d.nextStep ? 'Next step' : d.path.length ? 'Path complete' : 'Build your path' }}</h2>
+            </header>
+            <div class="workspace-card-body">
+              @if (d.nextStep; as next) {
+                <h3 style="margin: 0 0 0.35rem">{{ next.name }}</h3>
+                @if (next.task) {
+                  <p class="small muted">{{ next.task }}</p>
                 }
-              </li>
-            }
-          </ol>
-        </mat-card-content>
-      </mat-card>
+                <p class="small muted">
+                  {{ next.minutes }} min ·
+                  {{ sessionsFor(next.minutes, d.profile.dailyBudgetMinutes) }} at
+                  {{ d.profile.dailyBudgetMinutes }} min/day
+                </p>
+                <button mat-flat-button color="primary" type="button" style="margin-top: 0.75rem" (click)="complete(next)">
+                  Mark done
+                </button>
+              } @else if (!d.path.length) {
+                <a mat-flat-button color="primary" routerLink="/gap">Review gaps</a>
+              } @else {
+                <p class="muted">You have completed every step on your path.</p>
+              }
+            </div>
+          </section>
+
+          <section class="workspace-card">
+            <header class="workspace-card-head"><h2>Schedule</h2></header>
+            <div class="workspace-card-body">
+              <p class="muted small">
+                The estimate uses your daily learning budget. Adjust it in your profile as your schedule changes.
+              </p>
+              <a mat-button routerLink="/profile" style="margin-top: 0.5rem">Edit daily budget</a>
+            </div>
+          </section>
+        </div>
+      </div>
     }
   }
 </div>

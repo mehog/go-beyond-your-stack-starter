@@ -69,17 +69,30 @@ export class ApiClient {
     ).then(() => undefined);
   }
 
-  waiveGap(graphSkillId: number): Promise<void> {
+  waiveGap(opts: { skillKey?: string; graphSkillId?: number }): Promise<void> {
     return this.fromHttp(
       this.http.post<ApiEnvelope<{ status: string }>>(
         `${environment.apiBase}/gap/waivers`,
-        { graphSkillId },
+        opts,
         { withCredentials: true },
       ),
     ).then(() => undefined);
   }
 
-  addGapRequirement(opts: { graphSkillId?: number; customSkillName?: string }): Promise<void> {
+  restoreGap(skillKey: string): Promise<void> {
+    return this.fromHttp(
+      this.http.delete<ApiEnvelope<{ status: string }>>(
+        `${environment.apiBase}/gap/waivers`,
+        { withCredentials: true, body: { skillKey } },
+      ),
+    ).then(() => undefined);
+  }
+
+  addGapRequirement(opts: {
+    graphSkillId?: number;
+    customSkillName?: string;
+    targetLevel?: string;
+  }): Promise<void> {
     return this.fromHttp(
       this.http.post<ApiEnvelope<{ status: string }>>(
         `${environment.apiBase}/gap/requirements`,
@@ -167,11 +180,11 @@ export class ApiClient {
     ).then(() => undefined);
   }
 
-  deleteProfileSkill(graphSkillId: number): Promise<void> {
+  deleteProfileSkill(opts: { graphSkillId?: number; skillKey?: string }): Promise<void> {
     return this.fromHttp(
       this.http.delete<ApiEnvelope<{ status: string }>>(
         `${environment.apiBase}/profile/skills`,
-        { withCredentials: true, body: { graphSkillId } },
+        { withCredentials: true, body: opts },
       ),
     ).then(() => undefined);
   }

@@ -5,11 +5,15 @@
   justify-content: center;
   padding: 1.5rem;
   box-sizing: border-box;
+  background: var(--bs-paper);
 }
 
 .login-card {
   width: 100%;
-  max-width: 22rem;
+  max-width: 27rem;
+  border-radius: 13px;
+  border: 1px solid var(--bs-line);
+  background: var(--bs-white);
 }
 
 .full-width {

@@ -3,18 +3,7 @@ package learning
 // GraphRequiredIDs returns graph skill IDs that are still below their target levels
 // after merging requirements, additions, and applying existing waivers (before any new waive).
 func GraphRequiredIDs(in PlanInput) map[int64]struct{} {
-	targets := make(map[SkillKey]Level)
-	mergeTarget := func(req Requirement) {
-		if prev, ok := targets[req.Key]; !ok || req.TargetLevel > prev {
-			targets[req.Key] = req.TargetLevel
-		}
-	}
-	for _, r := range in.Requirements {
-		mergeTarget(r)
-	}
-	for _, r := range in.Additions {
-		mergeTarget(r)
-	}
+	targets := EffectiveTargets(in.Requirements, in.Additions)
 	for key := range in.Waivers {
 		delete(targets, key)
 	}

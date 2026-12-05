@@ -4,9 +4,12 @@
     [opened]="sidenavOpened()"
     class="shell-sidenav"
   >
-  <div class="sidenav-brand">BeyondStack</div>
-    <mat-nav-list>
-      @for (item of navItems(); track item.route) {
+    <a class="sidenav-brand" routerLink="/" (click)="closeSidenavOnMobile()">
+      <span class="brand-mark" aria-hidden="true">↗</span>
+      <span>BeyondStack</span>
+    </a>
+    <mat-nav-list class="shell-nav">
+      @for (item of sidenavNavItems(); track item.route) {
         <a
           mat-list-item
           [routerLink]="item.route"
@@ -14,37 +17,76 @@
           [routerLinkActiveOptions]="{ exact: item.route === '/' }"
           (click)="closeSidenavOnMobile()"
         >
-          {{ item.label }}
+          <mat-icon matListItemIcon>{{ navIcon(item.key) }}</mat-icon>
+          <span matListItemTitle>{{ item.label }}</span>
         </a>
       }
     </mat-nav-list>
     <div class="sidenav-footer">
-      <button mat-stroked-button type="button" (click)="logout()">Log out</button>
+      <button mat-stroked-button type="button" class="footer-btn" (click)="logout()">Log out</button>
       @if (metaService.meta()?.demoResetEnabled) {
-        <button mat-stroked-button type="button" (click)="resetDemo()">Reset demo data</button>
+        <button mat-stroked-button type="button" class="footer-btn" (click)="confirmReset()">
+          Reset demo data
+        </button>
       }
     </div>
   </mat-sidenav>
 
-  <mat-sidenav-content>
-    <mat-toolbar color="primary">
-      @if (sidenavMode() === 'over') {
-        <button mat-icon-button type="button" aria-label="Menu" (click)="toggleSidenav()">
-          <mat-icon>menu</mat-icon>
+  <mat-sidenav-content class="shell-main">
+    <header class="workspace-top">
+      <div class="workspace-top-start">
+        @if (sidenavMode() === 'over') {
+          <button mat-icon-button type="button" aria-label="Menu" (click)="toggleSidenav()">
+            <mat-icon>menu</mat-icon>
+          </button>
+        }
+        <div class="crumb">
+          <span class="muted small">Workspace</span>
+          <span class="crumb-sep" aria-hidden="true">/</span>
+          <strong>{{ pageTitle() }}</strong>
+        </div>
+      </div>
+      <div class="workspace-top-end">
+        @if (dashboardService.data(); as d) {
+          <span class="path-pill small">{{ d.pathProgressPercent }}% path</span>
+        }
+        <button
+          mat-button
+          type="button"
+          class="account-btn"
+          [matMenuTriggerFor]="accountMenu"
+          aria-label="Account menu"
+        >
+          <span class="avatar" aria-hidden="true">{{ displayInitial() }}</span>
+          <span class="account-name">{{ displayName() }}</span>
+          <mat-icon>expand_more</mat-icon>
         </button>
-      }
-      <span>Learning path</span>
-      <span class="toolbar-spacer"></span>
-      @if (accountService.account(); as acct) {
-        <span class="toolbar-email">{{ acct.email }}</span>
-      }
-      @if (dashboardService.data(); as d) {
-        <span class="toolbar-progress-label">{{ d.pathProgressPercent }}% path</span>
-      }
-    </mat-toolbar>
-    @if (dashboardService.data(); as d) {
-      <mat-progress-bar mode="determinate" [value]="d.pathProgressPercent"></mat-progress-bar>
-    }
+        <mat-menu #accountMenu="matMenu">
+          @if (accountService.account(); as acct) {
+            <button mat-menu-item disabled>
+              <mat-icon aria-hidden="true">alternate_email</mat-icon>
+              <span>{{ acct.email }}</span>
+            </button>
+          }
+          @if (profileNavItem(); as profile) {
+            <a mat-menu-item [routerLink]="profile.route">
+              <mat-icon aria-hidden="true">{{ navIcon(profile.key) }}</mat-icon>
+              <span>{{ profile.label }}</span>
+            </a>
+          }
+          <button mat-menu-item type="button" (click)="logout()">
+            <mat-icon aria-hidden="true">logout</mat-icon>
+            <span>Log out</span>
+          </button>
+          @if (metaService.meta()?.demoResetEnabled) {
+            <button mat-menu-item type="button" (click)="confirmReset()">
+              <mat-icon aria-hidden="true">restart_alt</mat-icon>
+              <span>Reset demo data</span>
+            </button>
+          }
+        </mat-menu>
+      </div>
+    </header>
     <main class="shell-content">
       <router-outlet />
     </main>

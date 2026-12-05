@@ -1,10 +1,23 @@
 package api
 
 import (
+	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/mehog/go-beyond-your-stack/internal/app"
+	"github.com/mehog/go-beyond-your-stack/internal/learning"
 )
+
+func resolveSkillKey(skillKey string, graphID int64) (learning.SkillKey, error) {
+	if strings.TrimSpace(skillKey) != "" {
+		return learning.ParseSkillKey(skillKey)
+	}
+	if graphID != 0 {
+		return learning.GraphKey(graphID), nil
+	}
+	return learning.SkillKey{}, errors.New("skillKey or graphSkillId required")
+}
 
 func (s *Server) handleExportMarkdown(w http.ResponseWriter, r *http.Request) {
 	md, err := s.App.ExportMarkdown(r.Context())
@@ -44,7 +57,8 @@ func (s *Server) handleProfileSkillUpsert(w http.ResponseWriter, r *http.Request
 }
 
 type profileSkillDeleteBody struct {
-	GraphSkillID int64 `json:"graphSkillId"`
+	GraphSkillID int64  `json:"graphSkillId"`
+	SkillKey     string `json:"skillKey"`
 }
 
 func (s *Server) handleProfileSkillDelete(w http.ResponseWriter, r *http.Request) {
@@ -53,7 +67,12 @@ func (s *Server) handleProfileSkillDelete(w http.ResponseWriter, r *http.Request
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if err := s.App.DeleteProfileSkill(r.Context(), body.GraphSkillID); err != nil {
+	key, err := resolveSkillKey(body.SkillKey, body.GraphSkillID)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := s.App.DeleteProfileSkill(r.Context(), key); err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -63,6 +82,7 @@ func (s *Server) handleProfileSkillDelete(w http.ResponseWriter, r *http.Request
 type gapRequirementBody struct {
 	GraphSkillID    int64  `json:"graphSkillId"`
 	CustomSkillName string `json:"customSkillName"`
+	TargetLevel     string `json:"targetLevel"`
 }
 
 func (s *Server) handleGapAdd(w http.ResponseWriter, r *http.Request) {
@@ -74,6 +94,7 @@ func (s *Server) handleGapAdd(w http.ResponseWriter, r *http.Request) {
 	if err := s.App.AddGapRequirement(r.Context(), app.GapRequirementInput{
 		GraphSkillID:    body.GraphSkillID,
 		CustomSkillName: body.CustomSkillName,
+		TargetLevel:     app.ParseGapTargetLevel(body.TargetLevel),
 	}); err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
@@ -82,7 +103,8 @@ func (s *Server) handleGapAdd(w http.ResponseWriter, r *http.Request) {
 }
 
 type gapWaiveBody struct {
-	GraphSkillID int64 `json:"graphSkillId"`
+	GraphSkillID int64  `json:"graphSkillId"`
+	SkillKey     string `json:"skillKey"`
 }
 
 func (s *Server) handleGapWaive(w http.ResponseWriter, r *http.Request) {
@@ -91,11 +113,34 @@ func (s *Server) handleGapWaive(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if err := s.App.WaiveGapSkill(r.Context(), body.GraphSkillID); err != nil {
+	key, err := resolveSkillKey(body.SkillKey, body.GraphSkillID)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := s.App.WaiveGapSkill(r.Context(), key); err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "gap-waived"})
+}
+
+func (s *Server) handleGapRestore(w http.ResponseWriter, r *http.Request) {
+	var body gapWaiveBody
+	if err := decodeJSON(r, &body); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	key, err := resolveSkillKey(body.SkillKey, body.GraphSkillID)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := s.App.RestoreGapSkill(r.Context(), key); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "gap-restored"})
 }
 
 type completeBody struct {

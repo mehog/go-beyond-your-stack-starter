@@ -1,0 +1,11 @@
+{
+  "13": "Run the application in a container for local development.",
+  "52": "Create a minimal HTTP handler and return JSON from your API.",
+  "71": "Write and run unit tests around a small package in your service.",
+  "88": "Deploy a sample workload and inspect cluster resources.",
+  "221": "Build routing and middleware for a JSON API endpoint.",
+  "233": "Model request and response payloads with clear validation.",
+  "377": "Implement REST routes with shared application state.",
+  "521": "Automate a browser flow against your app's critical path.",
+  "70": "Define a schema and resolve a query against a GraphQL API."
+}

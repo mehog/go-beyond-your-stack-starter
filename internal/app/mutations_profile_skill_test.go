@@ -32,7 +32,7 @@ func TestUpsertProfileSkillUpdatesGap(t *testing.T) {
 func TestDeleteProfileSkill(t *testing.T) {
 	ctx := context.Background()
 	apiApp := testAdvisorAPI(t)
-	if err := apiApp.DeleteProfileSkill(ctx, 233); err != nil {
+	if err := apiApp.DeleteProfileSkill(ctx, learning.GraphKey(233)); err != nil {
 		t.Fatal(err)
 	}
 	st, err := apiApp.Service.LoadProfileState(ctx, apiApp.ProfileID)

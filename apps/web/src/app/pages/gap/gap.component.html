@@ -1,103 +1,150 @@
 <div class="page">
-  <h1>Gap analysis</h1>
   @if (dashboard.loading() && !dashboard.data()) {
     <mat-spinner diameter="40"></mat-spinner>
   } @else {
     @if (dashboard.data(); as d) {
       <app-plan-error [message]="d.planError ?? ''"></app-plan-error>
-      @if (showAddSkillCard()) {
-        <mat-card appearance="outlined" class="section-card">
-          <mat-card-header class="gap-card-header">
-            <mat-card-title>Add required skill to goal</mat-card-title>
-            <mat-card-subtitle>
-              Skills needed for your goal; any below your target level appear in your skill gap.
-            </mat-card-subtitle>
-          </mat-card-header>
-          <mat-card-content>
-            @if (addablePicks().length) {
-              <mat-chip-set class="pick-chips">
-                @for (pick of addablePicks(); track pick.id) {
-                  <mat-chip (click)="addPick(pick.id)">{{ pick.name }} +</mat-chip>
-                }
-              </mat-chip-set>
-            }
-            <mat-form-field appearance="outline" class="full-width">
-              <mat-label>Search graph skills</mat-label>
-              <mat-icon matPrefix>search</mat-icon>
-              <input
-                matInput
-                [formControl]="skillSearch"
-                [matAutocomplete]="skillAuto"
-                placeholder="Search graph skills…"
-              />
-              <mat-autocomplete
-                #skillAuto="matAutocomplete"
-                (optionSelected)="addGraphSkill($event.option.value)"
-              >
-                @for (sk of filteredGraphSkills(); track sk.id) {
-                  <mat-option [value]="sk.id">{{ sk.name }}</mat-option>
-                }
-              </mat-autocomplete>
-            </mat-form-field>
-            <div class="custom-row">
-              <mat-form-field appearance="outline" class="custom-field">
-                <mat-label>Custom skill name</mat-label>
-                <input matInput [formControl]="customSkillName" (keyup.enter)="addCustom()" />
-              </mat-form-field>
-              <button
-                mat-flat-button
-                color="primary"
-                type="button"
-                class="add-goal-btn"
-                (click)="addCustom()"
-                [disabled]="!customSkillName.value.trim()"
-              >
-                Add to goal
-              </button>
-            </div>
-          </mat-card-content>
-        </mat-card>
-      }
-      <mat-card appearance="outlined" class="section-card">
-        <mat-card-header class="gap-card-header">
-          <mat-card-title>Skill gap (target requirements)</mat-card-title>
-          <mat-card-subtitle>
-            Current proficiency vs. target proficiency required for your goal.
-          </mat-card-subtitle>
-        </mat-card-header>
-        <mat-card-content>
-          @if (d.gap.length === 0) {
-            <p class="empty-gap">
-              No skill gaps — you meet all target requirements for your goal.
-            </p>
-          } @else {
-            <div class="gap-rows">
-              @for (item of d.gap; track item.skillKey) {
-                <div class="gap-row">
-                  <div class="gap-main">
-                    <span class="gap-name">{{ item.name }}</span>
-                    <span class="level-pill">{{ levelGapLabel(item) }}</span>
-                    @if (requiredByHint(item); as hint) {
-                      <span class="required-by">{{ hint }}</span>
-                    }
-                  </div>
-                  @if (item.graphSkillId) {
+      <div class="page-head">
+        <div>
+          <h1>Gap analysis</h1>
+          <p class="sub">Goal · {{ d.profile.goalText }}</p>
+        </div>
+        <a mat-flat-button color="primary" routerLink="/path">View learning path</a>
+      </div>
+
+      <div class="columns">
+        <div class="stack">
+          <section class="workspace-card">
+            <header class="workspace-card-head">
+              <h2>Skills below target</h2>
+              @if (d.gap.length) {
+                <span class="tag tag--accent">{{ d.gap.length }} skill{{ d.gap.length === 1 ? '' : 's' }}</span>
+              }
+            </header>
+            @if (d.gap.length) {
+              <div class="gap-table-wrap">
+                @for (item of d.gap; track item.skillKey) {
+                  <div class="gap-row">
+                    <div class="gap-main">
+                      <strong>{{ item.name }}</strong>
+                      <span class="small muted">{{ levelGapLabel(item) }}</span>
+                      @if (requiredByHint(item); as hint) {
+                        <span class="small required-by">{{ hint }}</span>
+                      }
+                    </div>
                     <button
                       mat-stroked-button
                       type="button"
-                      class="gap-action"
                       (click)="skip(item)"
                       [disabled]="item.canSkip === false"
                     >
                       Skip
                     </button>
+                  </div>
+                }
+              </div>
+            } @else {
+              <div class="workspace-card-body"><p class="muted">No skills below target.</p></div>
+            }
+          </section>
+
+          <section class="workspace-card">
+            <header class="workspace-card-head"><h2>Already at target</h2></header>
+            <div class="workspace-card-body">
+              @if (d.atTarget?.length) {
+                @for (item of d.atTarget; track item.skillKey) {
+                  <div class="compact-row">
+                    <span>{{ item.name }}</span>
+                    <span class="small muted">{{ item.currentLevel }}</span>
+                  </div>
+                }
+              } @else {
+                <p class="muted">No required skills at target yet.</p>
+              }
+            </div>
+          </section>
+
+          @if (d.waivedSkills?.length) {
+            <section class="workspace-card">
+              <header class="workspace-card-head"><h2>Skipped skills</h2></header>
+              <div class="workspace-card-body">
+                @for (item of d.waivedSkills; track item.skillKey) {
+                  <div class="compact-row">
+                    <span>{{ item.name }}</span>
+                    <button mat-stroked-button type="button" (click)="restore(item)">Restore</button>
+                  </div>
+                }
+              </div>
+            </section>
+          }
+        </div>
+
+        <div class="stack">
+          <section class="workspace-card">
+            <header class="workspace-card-head"><h2>Goal requirements</h2></header>
+            <div class="workspace-card-body requirement-form">
+              <p class="muted small">
+                Add a skill or update its target to adapt the requirements to your goal.
+              </p>
+              <button mat-stroked-button type="button" (click)="toggleRequirementForm()">
+                {{ showRequirementForm() ? 'Close editor' : 'Add required skill' }}
+              </button>
+              @if (showRequirementForm()) {
+                <div class="add-form">
+                  @if (addablePicks().length) {
+                    <div class="pick-row">
+                      @for (pick of addablePicks(); track pick.id) {
+                        <button mat-stroked-button type="button" (click)="addPick(pick.id)">
+                          {{ pick.name }}
+                        </button>
+                      }
+                    </div>
                   }
+                  <mat-form-field appearance="outline" class="full-width">
+                    <mat-label>Search graph skills</mat-label>
+                    <mat-icon matPrefix>search</mat-icon>
+                    <input
+                      matInput
+                      [formControl]="skillSearch"
+                      [matAutocomplete]="skillAuto"
+                      placeholder="Search skills…"
+                    />
+                    <mat-autocomplete
+                      #skillAuto="matAutocomplete"
+                      (optionSelected)="addGraphSkill($event.option.value)"
+                    >
+                      @for (sk of filteredGraphSkills(); track sk.id) {
+                        <mat-option [value]="sk.id">{{ sk.name }}</mat-option>
+                      }
+                    </mat-autocomplete>
+                  </mat-form-field>
+                  <mat-form-field appearance="outline" class="full-width">
+                    <mat-label>Or custom skill name</mat-label>
+                    <input matInput [formControl]="customSkillName" (keyup.enter)="addCustom()" />
+                  </mat-form-field>
+                  <mat-form-field appearance="outline" class="full-width">
+                    <mat-label>Target proficiency</mat-label>
+                    <mat-select [formControl]="targetLevel">
+                      @for (opt of targetOptions; track opt.value) {
+                        <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                  <button
+                    mat-flat-button
+                    color="primary"
+                    type="button"
+                    (click)="addCustom()"
+                    [disabled]="!customSkillName.value.trim()"
+                  >
+                    Add to goal
+                  </button>
                 </div>
               }
             </div>
-          }
-        </mat-card-content>
-      </mat-card>
+          </section>
+        </div>
+      </div>
     }
   }
 </div>

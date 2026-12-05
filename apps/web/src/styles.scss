@@ -1,4 +1,4 @@
-/* You can add global styles to this file, and also import other style files */
+/* Global workspace styles (BeyondStack redesign) */
 
 html,
 body {
@@ -7,38 +7,302 @@ body {
 
 body {
   margin: 0;
-  font-family: Roboto, 'Helvetica Neue', sans-serif;
+  background: var(--bs-paper);
+  color: var(--bs-ink);
+  font-family: Inter, Roboto, 'Helvetica Neue', sans-serif;
+}
+
+:focus-visible {
+  outline: 3px solid var(--bs-focus);
+  outline-offset: 3px;
+}
+
+.shell-content {
+  padding: 0;
 }
 
 .page {
-  max-width: 900px;
+  max-width: 1270px;
   margin: 0 auto;
+  padding: 1.75rem clamp(1.25rem, 4vw, 3.5rem) 3rem;
+}
+
+.page-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+  flex-wrap: wrap;
+
+  h1 {
+    margin: 0;
+    font-size: clamp(1.75rem, 4vw, 2.65rem);
+    line-height: 1.13;
+    letter-spacing: -0.04em;
+    font-weight: 700;
+  }
+
+  .sub {
+    margin: 0.4rem 0 0;
+    color: var(--bs-muted);
+    font-size: 0.95rem;
+  }
+}
+
+.muted {
+  color: var(--bs-muted);
+}
+
+.small {
+  font-size: 0.875rem;
+}
+
+.label-upper {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0;
+
+  @media (max-width: 600px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.tile {
+  background: var(--bs-white);
+  border: 1px solid var(--bs-line);
+  border-radius: 11px;
+  padding: 0.875rem 1rem;
+
+  strong {
+    display: block;
+    font-size: 1.35rem;
+    letter-spacing: -0.03em;
+    line-height: 1.25;
+  }
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+
+  @media (max-width: 900px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.stack {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.workspace-card {
+  background: var(--bs-white);
+  border: 1px solid var(--bs-line);
+  border-radius: 13px;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.workspace-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--bs-line);
+
+  h2 {
+    margin: 0;
+    font-size: 1.25rem;
+    letter-spacing: -0.02em;
+  }
+}
+
+.workspace-card-body {
+  padding: 1.25rem;
+}
+
+.hero {
+  position: relative;
+  overflow: hidden;
+  background: var(--bs-hero);
+  color: #fff;
+  border-radius: 17px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(210px, 0.7fr);
+  align-items: center;
+  gap: 1.75rem;
+  padding: clamp(1.25rem, 4vw, 2.35rem);
+  margin-bottom: 1rem;
+
+  @media (max-width: 760px) {
+    grid-template-columns: 1fr;
+  }
+
+  .label-upper {
+    color: #f6c6ac;
+  }
+
+  p {
+    color: #dae2d9;
+    margin: 0.35rem 0 0;
+  }
+
+  h2 {
+    margin: 0.35rem 0;
+    font-size: clamp(1.6rem, 4vw, 2.5rem);
+    letter-spacing: -0.04em;
+    max-width: 18ch;
+    line-height: 1.15;
+  }
+}
+
+.hero-snapshot {
+  background: #313f35;
+  border: 1px solid #607064;
+  border-radius: 12px;
+  padding: 1.15rem;
+
+  strong {
+    font-size: 1.5rem;
+    letter-spacing: -0.03em;
+  }
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 5px;
+  padding: 0.15rem 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  background: #f1f0ec;
+  color: #4e5550;
+  white-space: nowrap;
+
+  &--accent {
+    background: var(--bs-accent-light);
+    color: #8c3522;
+  }
+
+  &--good {
+    background: var(--bs-green-light);
+    color: var(--bs-green);
+  }
+}
+
+.path-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.path-step {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.75rem;
+  padding: 0.9rem 1.25rem;
+  border-top: 1px solid var(--bs-line);
+
+  &:first-child {
+    border-top: 0;
+  }
+
+  &--next {
+    background: #fdf5ef;
+    box-shadow: inset 3px 0 #b8684b;
+  }
+
+  &--done .path-name {
+    color: var(--bs-muted);
+  }
+}
+
+.path-marker {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  background: #eeece5;
+  color: #616359;
+
+  &--done {
+    background: var(--bs-green-light);
+    color: var(--bs-green);
+  }
+
+  &--next {
+    background: var(--bs-accent);
+    color: #fff;
+  }
+}
+
+.path-main {
+  min-width: 0;
+
+  .path-name {
+    font-weight: 600;
+    display: block;
+  }
+
+  .path-task {
+    margin: 0.25rem 0 0;
+    font-size: 0.875rem;
+    color: var(--bs-muted);
+  }
+
+  .path-meta {
+    margin-top: 0.35rem;
+    font-size: 0.8125rem;
+    color: var(--bs-muted);
+  }
+}
+
+.compact-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0;
+
+  & + & {
+    border-top: 1px solid var(--bs-line);
+  }
+}
+
+.plan-error {
+  margin-bottom: 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: 8px;
+  background: #f9eee1;
+  color: #6e3a24;
+  border-left: 3px solid var(--bs-accent);
 }
 
 .full-width {
   width: 100%;
 }
 
-.skills-card,
-.section {
-  margin-top: 1rem;
-}
-
-.muted {
-  color: rgba(0, 0, 0, 0.6);
-}
-
 .cards {
   margin-top: 0.5rem;
 }
 
-.stat {
-  margin: 0.75rem 0;
-}
-
-.plan-error {
-  margin-bottom: 1rem;
-  padding: 1rem;
-  border-left: 4px solid #f57c00;
-  background: #fff3e0;
+.section {
+  margin-top: 1rem;
 }

@@ -1,11 +1,11 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
-import { MatCardModule } from '@angular/material/card';
+import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AccountService } from '../../core/account.service';
@@ -27,12 +27,12 @@ const LEVEL_OPTIONS = [
   standalone: true,
   imports: [
     ReactiveFormsModule,
+    RouterLink,
     MatAutocompleteModule,
-    MatCardModule,
+    MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
-    MatButtonModule,
     MatProgressSpinnerModule,
     PlanErrorComponent,
   ],
@@ -46,7 +46,7 @@ export class ProfileComponent implements OnInit {
   private readonly account = inject(AccountService);
 
   readonly levelOptions = LEVEL_OPTIONS;
-  readonly savingSkillId = signal<number | null>(null);
+  readonly savingKey = signal<string | null>(null);
   readonly addSkillSearch = new FormControl('', { nonNullable: true });
   readonly addSkillSearchText = signal('');
 
@@ -69,6 +69,18 @@ export class ProfileComponent implements OnInit {
       }
     }
     return ids;
+  });
+
+  readonly profileNames = computed(() => {
+    const d = this.dashboard.data();
+    const names = new Set<string>();
+    if (!d) {
+      return names;
+    }
+    for (const sk of d.profileSkills) {
+      names.add(sk.name.toLowerCase());
+    }
+    return names;
   });
 
   readonly addableSkills = computed(() => {
@@ -108,6 +120,10 @@ export class ProfileComponent implements OnInit {
     this.addSkillSearch.valueChanges.subscribe((v) => this.addSkillSearchText.set(v));
   }
 
+  rowKey(sk: SkillRow): string {
+    return sk.skillKey ?? sk.name;
+  }
+
   aiGoalEnabled(): boolean {
     return this.meta.meta()?.aiGoalEnabled ?? false;
   }
@@ -145,41 +161,62 @@ export class ProfileComponent implements OnInit {
   }
 
   saveSkill(row: SkillRow, level: string, years: number): void {
-    const graphSkillId = row.graphSkillId;
-    if (!graphSkillId) {
-      return;
-    }
-    this.savingSkillId.set(graphSkillId);
+    const key = this.rowKey(row);
+    this.savingKey.set(key);
+    const body = row.graphSkillId
+      ? { graphSkillId: row.graphSkillId, level, years }
+      : { customSkillName: row.name, level, years };
     this.api
-      .upsertProfileSkill({ graphSkillId, level, years })
+      .upsertProfileSkill(body)
       .then(() => this.dashboard.refresh())
       .then(() => this.snackBar.open('Skill updated', 'OK', { duration: 3000 }))
       .catch((e: Error) => this.snackBar.open(e.message, 'Dismiss', { duration: 5000 }))
-      .finally(() => this.savingSkillId.set(null));
+      .finally(() => this.savingKey.set(null));
   }
 
   removeSkill(row: SkillRow): void {
-    const graphSkillId = row.graphSkillId;
-    if (!graphSkillId) {
-      return;
-    }
-    this.savingSkillId.set(graphSkillId);
+    const key = this.rowKey(row);
+    this.savingKey.set(key);
+    const del = row.graphSkillId
+      ? { graphSkillId: row.graphSkillId }
+      : { skillKey: row.skillKey };
     this.api
-      .deleteProfileSkill(graphSkillId)
+      .deleteProfileSkill(del)
       .then(() => this.dashboard.refresh())
       .then(() => this.snackBar.open('Skill removed', 'OK', { duration: 3000 }))
       .catch((e: Error) => this.snackBar.open(e.message, 'Dismiss', { duration: 5000 }))
-      .finally(() => this.savingSkillId.set(null));
+      .finally(() => this.savingKey.set(null));
   }
 
-  addSkill(id: number): void {
+  addSkillFromGraph(id: number): void {
     this.addSkillSearch.setValue('');
-    this.savingSkillId.set(id);
+    this.savingKey.set(`g:${id}`);
     this.api
       .upsertProfileSkill({ graphSkillId: id, level: 'learning', years: 0 })
       .then(() => this.dashboard.refresh())
       .then(() => this.snackBar.open('Skill added', 'OK', { duration: 3000 }))
       .catch((e: Error) => this.snackBar.open(e.message, 'Dismiss', { duration: 5000 }))
-      .finally(() => this.savingSkillId.set(null));
+      .finally(() => this.savingKey.set(null));
+  }
+
+  addSkillByName(): void {
+    const name = this.addSkillSearch.value.trim();
+    if (!name) {
+      return;
+    }
+    if (this.profileNames().has(name.toLowerCase())) {
+      this.snackBar.open('Skill already on your profile', 'OK', { duration: 3000 });
+      return;
+    }
+    this.savingKey.set(name);
+    this.api
+      .upsertProfileSkill({ customSkillName: name, level: 'learning', years: 0 })
+      .then(() => {
+        this.addSkillSearch.setValue('');
+        return this.dashboard.refresh();
+      })
+      .then(() => this.snackBar.open('Skill added', 'OK', { duration: 3000 }))
+      .catch((e: Error) => this.snackBar.open(e.message, 'Dismiss', { duration: 5000 }))
+      .finally(() => this.savingKey.set(null));
   }
 }

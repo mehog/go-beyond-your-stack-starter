@@ -85,4 +85,16 @@ CREATE TABLE IF NOT EXISTS accounts (
 	email TEXT PRIMARY KEY,
 	created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS plan_change_events (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+	message TEXT NOT NULL,
+	created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_plan_events_profile ON plan_change_events(profile_id, id DESC);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_user_additions_graph ON user_additions(profile_id, graph_skill_id) WHERE graph_skill_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_user_additions_custom ON user_additions(profile_id, custom_skill_id) WHERE custom_skill_id IS NOT NULL;
 `

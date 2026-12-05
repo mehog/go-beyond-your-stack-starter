@@ -1,0 +1,49 @@
+@use '@angular/material' as mat;
+
+html {
+  color-scheme: light;
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$orange-palette,
+        tertiary: mat.$green-palette,
+      ),
+      typography: (
+        brand-family: 'Inter',
+        plain-family: 'Inter',
+      ),
+      density: 0,
+    )
+  );
+}
+
+:root {
+  --bs-paper: #f8f7f4;
+  --bs-white: #fff;
+  --bs-ink: #212626;
+  --bs-muted: #585e5b;
+  --bs-line: #e5e3dd;
+  --bs-rail: #202824;
+  --bs-rail-text: #c6cec6;
+  --bs-accent: #a43f27;
+  --bs-accent-light: #f9ebe5;
+  --bs-green: #326348;
+  --bs-green-light: #eaf1e9;
+  --bs-focus: #ca794d;
+  --bs-hero: #26332a;
+}
+
+@include mat.card-overrides(
+  (
+    outlined-container-color: var(--bs-white),
+    outlined-outline-color: var(--bs-line),
+    outlined-container-shape: 13px,
+  )
+);
+
+@include mat.progress-bar-overrides(
+  (
+    active-indicator-color: var(--bs-accent),
+    track-color: #e8e5de,
+  )
+);

@@ -19,6 +19,7 @@ type ProfileSkill struct {
 type PathStep struct {
 	Key           SkillKey
 	Name          string
+	Task          string
 	TargetLevel   Level
 	CurrentLevel  Level
 	Minutes       int
@@ -59,18 +60,7 @@ func Plan(in PlanInput) (PlanResult, error) {
 	if in.Taxonomy == nil || in.Prereqs == nil {
 		return PlanResult{}, fmt.Errorf("taxonomy and prerequisites required")
 	}
-	targets := make(map[SkillKey]Level)
-	mergeTarget := func(req Requirement) {
-		if prev, ok := targets[req.Key]; !ok || req.TargetLevel > prev {
-			targets[req.Key] = req.TargetLevel
-		}
-	}
-	for _, r := range in.Requirements {
-		mergeTarget(r)
-	}
-	for _, r := range in.Additions {
-		mergeTarget(r)
-	}
+	targets := EffectiveTargets(in.Requirements, in.Additions)
 	for key := range in.Waivers {
 		delete(targets, key)
 	}
@@ -159,6 +149,11 @@ func Plan(in PlanInput) (PlanResult, error) {
 	}, nil
 }
 
+// BuildStep builds a display/plan step for a key and target level.
+func BuildStep(in PlanInput, key SkillKey, target Level) (PathStep, error) {
+	return in.buildStep(key, target)
+}
+
 func (in PlanInput) buildStep(key SkillKey, target Level) (PathStep, error) {
 	cur := LevelNone
 	years := 0.0
@@ -178,6 +173,7 @@ func (in PlanInput) buildStep(key SkillKey, target Level) (PathStep, error) {
 	return PathStep{
 		Key:           key,
 		Name:          name,
+		Task:          PracticeTask(in.Taxonomy, key, in.CustomNames),
 		TargetLevel:   target,
 		CurrentLevel:  cur,
 		Minutes:       MinutesToCloseGap(cur, target),

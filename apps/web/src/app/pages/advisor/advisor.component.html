@@ -1,84 +1,108 @@
 <div class="page">
-  <h1>Agent advisor</h1>
   @if (dashboard.loading() && !dashboard.data()) {
     <mat-spinner diameter="40"></mat-spinner>
   } @else {
     @if (dashboard.data(); as d) {
       <app-plan-error [message]="d.planError ?? ''"></app-plan-error>
-      @if (d.pendingProposal && d.proposalId) {
-        <mat-card appearance="outlined">
-          <mat-card-header><mat-card-title>Proposal</mat-card-title></mat-card-header>
-          <mat-card-content>
-            <p class="bridge-notes">{{ d.pendingProposal.bridge_notes }}</p>
-            @if (d.pendingProposal.title) {
-              <h2 class="proposal-heading">{{ d.pendingProposal.title }}</h2>
-            }
-            @if (d.pendingProposal.before?.length && d.pendingProposal.after?.length) {
-              <div class="path-preview">
-                <div class="path-preview-col">
-                  <h3>Before</h3>
-                  <ol>
-                    @for (name of d.pendingProposal.before; track $index) {
-                      <li>{{ name }}</li>
-                    }
-                  </ol>
-                </div>
-                <div class="path-preview-col">
-                  <h3>After</h3>
-                  <ol>
-                    @for (name of d.pendingProposal.after; track $index) {
-                      <li>{{ name }}</li>
-                    }
-                  </ol>
+      <div class="page-head">
+        <div>
+          <h1>Advisor</h1>
+          <p class="sub">Goal · {{ d.profile.goalText }}</p>
+        </div>
+      </div>
+
+      <div class="columns">
+        <div class="stack">
+          @if (requesting()) {
+            <section class="workspace-card">
+              <div class="workspace-card-body">
+                <div class="loading-row">
+                  <mat-spinner diameter="36"></mat-spinner>
+                  <p class="muted" role="status">Checking the remaining steps against your goal and experience…</p>
                 </div>
               </div>
-            }
-            <div class="proposal-entries">
-              @for (p of d.pendingProposal.proposals; track $index) {
-                <div class="proposal-entry">
-                  @if (!d.pendingProposal.title) {
-                    <p class="proposal-title">
-                      @if (p.type === 'waive') {
-                        Skip {{ skillName(p.graph_id) }}
-                      } @else if (p.type === 'reorder') {
-                        Reorder {{ skillName(p.graph_id) }}
-                        @if (p.after_graph_id) {
-                          after {{ skillName(p.after_graph_id) }}
+            </section>
+          } @else if (d.pendingProposal && d.proposalId) {
+            <section class="workspace-card proposal-card">
+              <div class="workspace-card-body">
+                <span class="tag tag--accent">Proposed change</span>
+                @if (d.pendingProposal.title) {
+                  <h2 class="proposal-title">{{ d.pendingProposal.title }}</h2>
+                }
+                <p class="muted small">{{ d.pendingProposal.bridge_notes }}</p>
+                @if (d.pendingProposal.before?.length && d.pendingProposal.after?.length) {
+                  <div class="path-preview">
+                    <div class="path-preview-col">
+                      <h3>Current order</h3>
+                      <ol>
+                        @for (name of d.pendingProposal.before; track $index) {
+                          <li>{{ name }}</li>
                         }
-                      } @else {
-                        {{ p.type }}
-                        @if (p.graph_id) {
-                          {{ skillName(p.graph_id) }}
+                      </ol>
+                    </div>
+                    <div class="path-preview-col after">
+                      <h3>Proposed order</h3>
+                      <ol>
+                        @for (name of d.pendingProposal.after; track $index) {
+                          <li>{{ name }}</li>
                         }
-                      }
-                    </p>
+                      </ol>
+                    </div>
+                  </div>
+                }
+                @for (p of d.pendingProposal.proposals; track $index) {
+                  <p class="small proposal-rationale">{{ p.rationale }}</p>
+                }
+                <div class="actions">
+                  @if (d.pendingProposal.proposals.length > 0) {
+                    <button mat-flat-button color="primary" type="button" (click)="accept(d.proposalId!)">
+                      Apply change
+                    </button>
                   }
-                  <p class="proposal-rationale">{{ p.rationale }}</p>
+                  <button mat-stroked-button type="button" (click)="reject(d.proposalId!)">
+                    {{ d.pendingProposal.proposals.length > 0 ? 'Dismiss' : 'Close' }}
+                  </button>
                 </div>
-              }
+              </div>
+            </section>
+          } @else {
+            <section class="workspace-card">
+              <div class="workspace-card-body">
+                <p class="muted">
+                  Ask for a suggestion based on your goal, experience, and remaining steps.
+                </p>
+                <button
+                  mat-flat-button
+                  color="primary"
+                  type="button"
+                  style="margin-top: 0.75rem"
+                  [disabled]="requesting()"
+                  (click)="request()"
+                >
+                  Request advice
+                </button>
+              </div>
+            </section>
+          }
+        </div>
+
+        <div class="stack">
+          <section class="workspace-card">
+            <header class="workspace-card-head"><h2>Review context</h2></header>
+            <div class="workspace-card-body">
+              <div class="compact-row"><span>Goal</span><span class="small muted">{{ d.profile.goalText }}</span></div>
+              <div class="compact-row">
+                <span>Experience</span>
+                <span class="small muted">{{ experienceSummary(d) }}</span>
+              </div>
+              <div class="compact-row">
+                <span>Daily budget</span>
+                <span class="small muted">{{ d.profile.dailyBudgetMinutes }} min</span>
+              </div>
             </div>
-          </mat-card-content>
-          <mat-card-actions>
-            @if (d.pendingProposal.proposals.length > 0) {
-              <button mat-flat-button color="primary" type="button" (click)="accept(d.proposalId!)">
-                Accept
-              </button>
-            }
-            <button mat-stroked-button type="button" (click)="reject(d.proposalId!)">
-              {{ d.pendingProposal.proposals.length > 0 ? 'Reject' : 'Dismiss' }}
-            </button>
-          </mat-card-actions>
-        </mat-card>
-      } @else {
-        <mat-card appearance="outlined">
-          <mat-card-content>
-            <p>No pending proposal. Request tailored advice based on your path and gap.</p>
-            <button mat-flat-button color="primary" type="button" [disabled]="requesting()" (click)="request()">
-              Request advice
-            </button>
-          </mat-card-content>
-        </mat-card>
-      }
+          </section>
+        </div>
+      </div>
     }
   }
 </div>

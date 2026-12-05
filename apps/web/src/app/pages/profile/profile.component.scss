@@ -1,5 +1,11 @@
-.section-card {
-  margin-bottom: 1rem;
+.profile-columns {
+  align-items: start;
+}
+
+.profile-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
 }
 
 .ai-mode-hint {

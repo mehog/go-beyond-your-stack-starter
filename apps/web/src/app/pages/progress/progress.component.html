@@ -1,34 +1,89 @@
 <div class="page">
-  <h1>Progress check</h1>
   @if (dashboard.loading() && !dashboard.data()) {
     <mat-spinner diameter="40"></mat-spinner>
   } @else {
     @if (dashboard.data(); as d) {
-    <app-plan-error [message]="d.planError ?? ''"></app-plan-error>
-    <mat-card appearance="outlined" class="section">
-      <mat-card-header><mat-card-title>Next step</mat-card-title></mat-card-header>
-      <mat-card-content>
-        @if (d.nextStep) {
-          <p><strong>{{ d.nextStep.name }}</strong> — {{ d.nextStep.minutes }} minutes</p>
-        } @else {
-          <p>All steps complete for the current goal.</p>
-        }
-      </mat-card-content>
-    </mat-card>
-    <mat-card appearance="outlined" class="section">
-      <mat-card-header><mat-card-title>Path changes</mat-card-title></mat-card-header>
-      <mat-card-content>
-        <mat-list>
-          <mat-list-item><span matListItemTitle>Added</span><span matListItemLine>{{ join(d.diff.added) }}</span></mat-list-item>
-          <mat-list-item><span matListItemTitle>Dropped</span><span matListItemLine>{{ join(d.diff.dropped) }}</span></mat-list-item>
-          <mat-list-item><span matListItemTitle>Moved</span><span matListItemLine>{{ join(d.diff.moved) }}</span></mat-list-item>
-          <mat-list-item
-            ><span matListItemTitle>Retained complete</span
-            ><span matListItemLine>{{ join(d.diff.retainedComplete) }}</span></mat-list-item
-          >
-        </mat-list>
-      </mat-card-content>
-    </mat-card>
+      <app-plan-error [message]="d.planError ?? ''"></app-plan-error>
+      <div class="page-head">
+        <div>
+          <h1>Progress</h1>
+          <p class="sub">See what you have finished and pick up where you left off.</p>
+        </div>
+        <a mat-flat-button color="primary" routerLink="/path">Open learning path</a>
+      </div>
+
+      <div class="columns">
+        <div class="stack">
+          <section class="workspace-card">
+            <header class="workspace-card-head"><h2>Path completion</h2></header>
+            <div class="workspace-card-body">
+              <h3 style="margin: 0 0 0.5rem">
+                {{ completedCount(d) }} of {{ d.path.length }} steps complete
+              </h3>
+              <mat-progress-bar mode="determinate" [value]="d.pathProgressPercent"></mat-progress-bar>
+              <p class="small muted" style="margin-top: 0.5rem">{{ formatMinutes(d.remainingMinutes) }} remaining</p>
+            </div>
+          </section>
+
+          <section class="workspace-card">
+            <header class="workspace-card-head"><h2>Completed steps</h2></header>
+            <div class="workspace-card-body">
+              @if (completedSteps(d).length) {
+                @for (step of completedSteps(d); track step.skillKey) {
+                  <div class="compact-row">
+                    <strong>{{ step.name }}</strong>
+                    <span class="tag tag--good">Complete</span>
+                  </div>
+                }
+              } @else {
+                <p class="muted">Completed steps will appear here.</p>
+              }
+            </div>
+          </section>
+        </div>
+
+        <div class="stack">
+          <section class="workspace-card">
+            <header class="workspace-card-head"><h2>Up next</h2></header>
+            <div class="workspace-card-body">
+              @if (d.nextStep; as next) {
+                <h3 style="margin: 0">{{ next.name }}</h3>
+                <p class="small muted">{{ next.minutes }} min</p>
+                <a mat-flat-button color="primary" routerLink="/path" style="margin-top: 0.75rem">Continue learning</a>
+              } @else if (d.path.length) {
+                <p class="muted">You have completed every step.</p>
+              } @else {
+                <p class="muted">Add skills to your goal to get a next step.</p>
+              }
+            </div>
+          </section>
+
+          <section class="workspace-card">
+            <header class="workspace-card-head"><h2>Path changes</h2></header>
+            <div class="workspace-card-body">
+              @if (d.planHistory?.length) {
+                @for (line of d.planHistory; track $index) {
+                  <div class="compact-row history-line">
+                    <span class="small">{{ line }}</span>
+                  </div>
+                }
+              } @else {
+                <p class="muted">Changes to your plan will appear here.</p>
+              }
+            </div>
+          </section>
+
+          <section class="workspace-card">
+            <header class="workspace-card-head"><h2>Latest structural diff</h2></header>
+            <div class="workspace-card-body diff-block">
+              <p class="small"><strong>Added</strong> {{ join(d.diff.added) }}</p>
+              <p class="small"><strong>Dropped</strong> {{ join(d.diff.dropped) }}</p>
+              <p class="small"><strong>Moved</strong> {{ join(d.diff.moved) }}</p>
+              <p class="small"><strong>Retained complete</strong> {{ join(d.diff.retainedComplete) }}</p>
+            </div>
+          </section>
+        </div>
+      </div>
     }
   }
 </div>

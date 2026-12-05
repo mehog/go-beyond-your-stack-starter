@@ -1,13 +1,13 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
-import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ApiClient } from '../../core/api-client.service';
 import { DashboardService } from '../../core/dashboard.service';
@@ -22,18 +22,24 @@ const LEVEL_RANK: Record<string, number> = {
   strong: 3,
 };
 
+const TARGET_OPTIONS = [
+  { value: 'learning', label: 'Learning' },
+  { value: 'working', label: 'Working' },
+  { value: 'strong', label: 'Strong' },
+];
+
 @Component({
   selector: 'app-gap',
   standalone: true,
   imports: [
     ReactiveFormsModule,
+    RouterLink,
     MatAutocompleteModule,
-    MatCardModule,
     MatButtonModule,
-    MatChipsModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    MatSelectModule,
     MatProgressSpinnerModule,
     PlanErrorComponent,
   ],
@@ -44,38 +50,40 @@ export class GapComponent implements OnInit {
   private readonly api = inject(ApiClient);
   private readonly snackBar = inject(MatSnackBar);
 
+  readonly targetOptions = TARGET_OPTIONS;
+  readonly showRequirementForm = signal(false);
+
   private readonly addedSnack = 'Added to your goal';
 
   readonly skillSearch = new FormControl('', { nonNullable: true });
   readonly customSkillName = new FormControl('', { nonNullable: true });
+  readonly targetLevel = new FormControl('learning', { nonNullable: true });
   readonly skillSearchText = signal('');
 
-  readonly gapGraphIds = computed(() => {
+  readonly gapKeys = computed(() => {
     const d = this.dashboard.data();
+    const keys = new Set<string>();
     if (!d) {
-      return new Set<number>();
+      return keys;
     }
-    const ids = new Set<number>();
-    for (const step of d.gap) {
-      if (step.graphSkillId) {
-        ids.add(step.graphSkillId);
-      }
+    for (const step of [...d.gap, ...(d.atTarget ?? []), ...(d.waivedSkills ?? [])]) {
+      keys.add(step.skillKey);
     }
-    return ids;
+    return keys;
   });
 
   readonly addablePicks = computed(() => {
-    const inGap = this.gapGraphIds();
-    return (this.meta.meta()?.graphPicks ?? []).filter((p) => !inGap.has(p.id));
+    const inGoal = this.gapKeys();
+    return (this.meta.meta()?.graphPicks ?? []).filter((p) => !this.hasGraphInGoal(inGoal, p.id));
   });
 
   readonly filteredGraphSkills = computed(() => {
-    const inGap = this.gapGraphIds();
+    const inGoal = this.gapKeys();
     const q = this.skillSearchText().trim().toLowerCase();
     const skills = this.meta.meta()?.graphSkills ?? [];
     const out: { id: number; name: string }[] = [];
     for (const sk of skills) {
-      if (inGap.has(sk.id)) {
+      if (this.hasGraphInGoal(inGoal, sk.id)) {
         continue;
       }
       if (q && !sk.name.toLowerCase().includes(q)) {
@@ -89,14 +97,6 @@ export class GapComponent implements OnInit {
     return out;
   });
 
-  readonly showAddSkillCard = computed(() => {
-    if (this.addablePicks().length > 0) {
-      return true;
-    }
-    const skills = this.meta.meta()?.graphSkills ?? [];
-    return skills.length > this.gapGraphIds().size;
-  });
-
   constructor(
     readonly dashboard: DashboardService,
     readonly meta: MetaService,
@@ -107,13 +107,17 @@ export class GapComponent implements OnInit {
     this.skillSearch.valueChanges.subscribe((v) => this.skillSearchText.set(v));
   }
 
+  private hasGraphInGoal(keys: Set<string>, graphId: number): boolean {
+    return keys.has(`g:${graphId}`);
+  }
+
   levelGapLabel(step: PathStep): string {
     const curRank = LEVEL_RANK[step.currentLevel.toLowerCase()] ?? 0;
     const tgtRank = LEVEL_RANK[step.targetLevel.toLowerCase()] ?? 0;
     const delta = Math.max(0, tgtRank - curRank);
-    let text = `Current: ${step.currentLevel} → Target: ${step.targetLevel}`;
+    let text = `${step.currentLevel} → ${step.targetLevel}`;
     if (delta > 0) {
-      text += delta === 1 ? ' (+1 level)' : ` (+${delta} levels)`;
+      text += ` (+${delta})`;
     }
     return text;
   }
@@ -122,26 +126,35 @@ export class GapComponent implements OnInit {
     if (step.canSkip !== false || !step.skipBlockedReason?.trim()) {
       return null;
     }
-    const raw = step.skipBlockedReason.trim();
-    const skills = raw.replace(/^required by\s+/i, '');
-    return `required by ${skills}`;
+    return step.skipBlockedReason.trim();
+  }
+
+  toggleRequirementForm(): void {
+    this.showRequirementForm.update((v) => !v);
   }
 
   skip(step: PathStep): void {
-    const id = step.graphSkillId;
-    if (!id || step.canSkip === false) {
+    if (step.canSkip === false) {
       return;
     }
     this.api
-      .waiveGap(id)
+      .waiveGap({ skillKey: step.skillKey, graphSkillId: step.graphSkillId })
       .then(() => this.dashboard.refresh())
       .then(() => this.snackBar.open('Skipped for your plan', 'OK', { duration: 3000 }))
       .catch((e: Error) => this.snackBar.open(e.message, 'Dismiss', { duration: 5000 }));
   }
 
+  restore(step: PathStep): void {
+    this.api
+      .restoreGap(step.skillKey)
+      .then(() => this.dashboard.refresh())
+      .then(() => this.snackBar.open('Skill restored', 'OK', { duration: 3000 }))
+      .catch((e: Error) => this.snackBar.open(e.message, 'Dismiss', { duration: 5000 }));
+  }
+
   addPick(id: number): void {
     this.api
-      .addGapRequirement({ graphSkillId: id })
+      .addGapRequirement({ graphSkillId: id, targetLevel: this.targetLevel.value })
       .then(() => this.dashboard.refresh())
       .then(() => this.snackBar.open(this.addedSnack, 'OK', { duration: 3000 }))
       .catch((e: Error) => this.snackBar.open(e.message, 'Dismiss', { duration: 5000 }));
@@ -158,9 +171,13 @@ export class GapComponent implements OnInit {
       return;
     }
     this.api
-      .addGapRequirement({ customSkillName: name })
+      .addGapRequirement({
+        customSkillName: name,
+        targetLevel: this.targetLevel.value,
+      })
       .then(() => {
         this.customSkillName.setValue('');
+        this.showRequirementForm.set(false);
         return this.dashboard.refresh();
       })
       .then(() => this.snackBar.open(this.addedSnack, 'OK', { duration: 3000 }))

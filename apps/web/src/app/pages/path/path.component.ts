@@ -1,22 +1,22 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { MatCardModule } from '@angular/material/card';
+import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ApiClient } from '../../core/api-client.service';
 import { DashboardService } from '../../core/dashboard.service';
-import { PathStep } from '../../models/api';
+import { Dashboard, PathStep } from '../../models/api';
 import { PlanErrorComponent } from '../../shared/plan-error.component';
 
 @Component({
   selector: 'app-path',
   standalone: true,
   imports: [
-    MatCardModule,
+    RouterLink,
     MatButtonModule,
-    MatIconModule,
     MatProgressSpinnerModule,
+    MatProgressBarModule,
     PlanErrorComponent,
   ],
   templateUrl: './path.component.html',
@@ -30,6 +30,28 @@ export class PathComponent implements OnInit {
 
   ngOnInit(): void {
     void this.dashboard.refresh();
+  }
+
+  completedCount(d: Dashboard): number {
+    return d.path.filter((s) => s.completed).length;
+  }
+
+  formatMinutes(min: number): string {
+    const h = Math.floor(min / 60);
+    const rest = min % 60;
+    const parts: string[] = [];
+    if (h) {
+      parts.push(`${h} h`);
+    }
+    if (rest) {
+      parts.push(`${rest} min`);
+    }
+    return parts.length ? parts.join(' ') : '0 min';
+  }
+
+  sessionsFor(minutes: number, budget: number): string {
+    const n = Math.ceil(minutes / Math.max(budget, 1));
+    return `${n} session${n === 1 ? '' : 's'}`;
   }
 
   complete(step: PathStep): void {

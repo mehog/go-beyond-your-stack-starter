@@ -31,6 +31,7 @@ type PathStepDTO struct {
 	SkillKey          string   `json:"skillKey"`
 	GraphSkillID      int64    `json:"graphSkillId,omitempty"`
 	Name              string   `json:"name"`
+	Task              string   `json:"task,omitempty"`
 	TargetLevel       string   `json:"targetLevel"`
 	CurrentLevel      string   `json:"currentLevel"`
 	Minutes           int      `json:"minutes"`
@@ -51,9 +52,12 @@ type DashboardDTO struct {
 	Profile             ProfileDTO               `json:"profile"`
 	ProfileSkills       []SkillRowDTO            `json:"profileSkills"`
 	Gap                 []PathStepDTO            `json:"gap"`
+	AtTarget            []PathStepDTO            `json:"atTarget"`
+	WaivedSkills        []PathStepDTO            `json:"waivedSkills"`
 	Path                []PathStepDTO            `json:"path"`
 	NextStep            *PathStepDTO             `json:"nextStep"`
 	Diff                PathDiffDTO              `json:"diff"`
+	PlanHistory         []string                 `json:"planHistory"`
 	TotalMinutes        int                      `json:"totalMinutes"`
 	RemainingMinutes    int                      `json:"remainingMinutes"`
 	DaysEstimate        int                      `json:"daysEstimate"`
@@ -129,7 +133,48 @@ func (a *API) LoadDashboard(ctx context.Context, profileID int64) (DashboardDTO,
 	if st.Profile.DailyBudgetMinutes > 0 {
 		out.DaysEstimate = (res.RemainingMins + st.Profile.DailyBudgetMinutes - 1) / st.Profile.DailyBudgetMinutes
 	}
+	out.AtTarget, out.WaivedSkills = a.requirementViews(st)
+	history, err := a.Service.Store.LoadPlanEvents(ctx, profileID, 50)
+	if err == nil {
+		out.PlanHistory = history
+	}
 	return out, nil
+}
+
+func (a *API) requirementViews(st *store.DashboardState) (atTarget, waived []PathStepDTO) {
+	targets := learning.EffectiveTargets(st.Requirements, st.Additions)
+	in := a.Service.PlanInputFromState(st)
+	type named struct {
+		name string
+		dto  PathStepDTO
+	}
+	var met []named
+	var skip []named
+	for key, target := range targets {
+		step, err := learning.BuildStep(in, key, target)
+		if err != nil {
+			continue
+		}
+		d := stepDTO(step)
+		if _, ok := st.Waivers[key]; ok {
+			skip = append(skip, named{name: step.Name, dto: d})
+			continue
+		}
+		if step.CurrentLevel >= target {
+			met = append(met, named{name: step.Name, dto: d})
+		}
+	}
+	sort.Slice(met, func(i, j int) bool { return met[i].name < met[j].name })
+	sort.Slice(skip, func(i, j int) bool { return skip[i].name < skip[j].name })
+	atTarget = make([]PathStepDTO, len(met))
+	waived = make([]PathStepDTO, len(skip))
+	for i, n := range met {
+		atTarget[i] = n.dto
+	}
+	for i, n := range skip {
+		waived[i] = n.dto
+	}
+	return atTarget, waived
 }
 
 func profileFromStore(p store.Profile) ProfileDTO {
@@ -155,6 +200,7 @@ func stepDTO(s learning.PathStep) PathStepDTO {
 		SkillKey:      s.Key.String(),
 		GraphSkillID:  s.Key.GraphID,
 		Name:          s.Name,
+		Task:          s.Task,
 		TargetLevel:   s.TargetLevel.Label(),
 		CurrentLevel:  s.CurrentLevel.Label(),
 		Minutes:       s.Minutes,
