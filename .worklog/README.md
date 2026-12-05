@@ -165,7 +165,7 @@
 - **Choice:** Custom theme (`theme.scss`, Inter), shared `workspace-card` patterns in `styles.scss`, redesigned Overview/Gap/Path/Progress/Advisor/Profile pages. Shell: dark sidenav, breadcrumb header with path pill and account menu (icons); **Skill profile** link in account menu rather than main rail; demo reset confirmation dialog; lifecycle-safe breadcrumb titles (`NavigationEnd` + optional child snapshot). Retain responsive `over` sidenav on handset.
 - **Why:** Match demo narrative and information architecture without abandoning Material forms, dialogs, and lists.
 - **Agent's role:** Angular layout/pages/styles; `shell.component.spec.ts` for route title and breakpoint drawer behavior.
-- **Commits:** (this commit)
+- **Commits:** `ba576f6`
 - **Looking back:** Shell padding and nav label contrast tuned after first pass. Rendering outage was eager route-title lookup before child snapshot existed—not an API failure.
 
 ### D14. Dashboard and gap API parity for the redesign
@@ -177,7 +177,7 @@
 - **Choice:** `learning.EffectiveTargets` for planner/gap; upsert user requirement rows with optional `targetLevel`; waive/restore by `skillKey` and `DELETE /api/v1/gap/waivers`. Dashboard adds `atTarget`, `waivedSkills`, `planHistory`, and `task` on path steps from embedded `skill_tasks.json`. `plan_change_events` table (cap 50) with messages appended on mutations via `plan_log.go`. Profile custom skills: store upsert/delete by key.
 - **Why:** Deterministic, demo-safe data for all redesigned surfaces without new LLM dependencies.
 - **Agent's role:** Go store/migrations/app/api + Angular `api.ts` / section components.
-- **Commits:** (this commit)
+- **Commits:** `ba576f6`
 - **Looking back:** Extends D3 and D5. Existing DBs may need demo reset after migrations; duplicate custom vs graph skill rows in UI is a known hardening follow-up.
 
 ## Anything else
