@@ -47,6 +47,11 @@ func (a *API) UpdateProfile(ctx context.Context, in ProfileUpdate) error {
 	if _, ok := ParseGoalType(p.GoalType); !ok {
 		return errors.New("invalid goal type")
 	}
+	if !AIGoalEnabled() {
+		if text, ok := learning.GoalTemplateText(p.GoalType); ok {
+			p.GoalText = text
+		}
+	}
 	if err := a.Service.Store.UpdateProfile(ctx, p); err != nil {
 		return err
 	}
@@ -205,6 +210,10 @@ func (a *API) AcceptAdvisor(ctx context.Context, proposalID int64) error {
 	_, resBefore, err := a.Service.PlanForProfile(ctx, a.ProfileID)
 	if err != nil {
 		return err
+	}
+	currentPathKeyStrs := learning.PathKeyStrings(KeysFromSteps(resBefore.Path))
+	if len(payload.PathKeys) > 0 && !pathKeysEqual(payload.PathKeys, currentPathKeyStrs) {
+		return errors.New(errPathStale)
 	}
 	baseline := KeysFromSteps(resBefore.Path)
 

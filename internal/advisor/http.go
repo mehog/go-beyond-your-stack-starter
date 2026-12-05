@@ -92,8 +92,8 @@ func (h *HTTPAdvisor) Advise(ctx context.Context, req Request) (ProposalPayload,
 }
 
 const systemPrompt = `You help PHP developers learning Go. Respond with JSON only, matching this schema:
-{"bridge_notes":"string","proposals":[{"type":"waive"|"reorder","graph_id":number,"after_graph_id":number optional for reorder,"rationale":"string"}]}
-Use only graph_id values provided in the user message. At most 2 proposals.`
+{"bridge_notes":"string","proposals":[{"type":"reorder","graph_id":number,"after_graph_id":number,"rationale":"string"}]}
+Choose exactly one reorder from the legal_moves list in the user message (use matching graph_id and after_graph_id). Do not invent other moves.`
 
 func buildPrompt(req Request) string {
 	var b strings.Builder
@@ -108,6 +108,15 @@ func buildPrompt(req Request) string {
 	b.WriteString("Path order:\n")
 	for _, s := range req.Path {
 		fmt.Fprintf(&b, "- id=%d name=%s minutes=%d done=%v\n", s.Key.GraphID, s.Name, s.Minutes, s.Completed)
+	}
+	b.WriteString("legal_moves (pick exactly one):\n")
+	for _, m := range req.LegalReorders {
+		if m.AfterGraphID == 0 {
+			fmt.Fprintf(&b, "- move graph_id=%d (%s) to front\n", m.MoveGraphID, m.MoveName)
+		} else {
+			fmt.Fprintf(&b, "- move graph_id=%d (%s) after graph_id=%d (%s)\n",
+				m.MoveGraphID, m.MoveName, m.AfterGraphID, m.AfterName)
+		}
 	}
 	return b.String()
 }

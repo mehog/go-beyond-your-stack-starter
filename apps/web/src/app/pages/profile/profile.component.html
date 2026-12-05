@@ -20,6 +20,11 @@
                 }
               </mat-select>
             </mat-form-field>
+            @if (!aiGoalEnabled()) {
+              <p class="ai-mode-hint">
+                AI mode is not available. This goal uses a fixed skill template.
+              </p>
+            }
             <mat-form-field appearance="outline" class="full-width">
               <mat-label>Goal</mat-label>
               <input matInput formControlName="goalText" />

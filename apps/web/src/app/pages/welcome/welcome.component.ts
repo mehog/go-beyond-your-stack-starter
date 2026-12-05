@@ -102,7 +102,30 @@ export class WelcomeComponent implements OnInit {
   }
 
   continueInterstitial(): void {
+    this.syncGoalTextField();
     this.step.set(4);
+  }
+
+  aiGoalEnabled(): boolean {
+    return this.meta.meta()?.aiGoalEnabled ?? false;
+  }
+
+  syncGoalTextField(): void {
+    const control = this.goalTextForm.controls.goalText;
+    if (this.aiGoalEnabled()) {
+      control.enable();
+      return;
+    }
+    const text = this.defaultGoalTextFor(this.goalType);
+    if (text) {
+      control.setValue(text);
+    }
+    control.disable();
+  }
+
+  defaultGoalTextFor(goalType: string): string {
+    const gt = this.meta.meta()?.goalTypes?.find((g) => g.value === goalType);
+    return gt?.defaultGoalText ?? '';
   }
 
   continueGoalText(): void {
@@ -145,7 +168,7 @@ export class WelcomeComponent implements OnInit {
     const profile: ProfileUpdate = {
       displayName: this.nameForm.controls.displayName.value.trim(),
       goalType: this.goalType,
-      goalText: this.goalTextForm.controls.goalText.value.trim(),
+      goalText: this.goalTextForm.getRawValue().goalText.trim(),
       dailyBudgetMinutes: this.budgetForm.controls.dailyBudgetMinutes.value,
       applyGoalTemplate: true,
     };

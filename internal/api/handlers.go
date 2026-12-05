@@ -135,7 +135,7 @@ func (s *Server) handleAdvisorAccept(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.App.AcceptAdvisor(r.Context(), body.ProposalID); err != nil {
-		writeErr(w, http.StatusBadRequest, err.Error())
+		writeErr(w, http.StatusBadRequest, s.App.Service.UserFacingPlanError(err))
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "advisor-accepted"})

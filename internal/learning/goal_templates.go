@@ -4,6 +4,20 @@ import "slices"
 
 // Goal template requirements are deterministic gaps per goal type (D3); applied on welcome finish.
 
+// GoalTemplateText is the canned goal sentence when AI goal mode is off.
+func GoalTemplateText(goalType string) (string, bool) {
+	switch goalType {
+	case "project":
+		return "Build a production-ready Go HTTP API", true
+	case "role":
+		return "Become a backend engineer with Go, REST, and Docker", true
+	case "new_stack":
+		return "Learn GraphQL, Kubernetes, and Playwright", true
+	default:
+		return "", false
+	}
+}
+
 var projectGoalTemplate = []struct {
 	GraphID int64
 	Level   Level

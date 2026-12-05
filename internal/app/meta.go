@@ -18,17 +18,19 @@ type GraphPickDTO struct {
 }
 
 type MetaDTO struct {
-	Nav         []NavItemDTO   `json:"nav"`
-	GraphPicks  []GraphPickDTO `json:"graphPicks"`
-	GraphSkills []GraphPickDTO `json:"graphSkills"`
-	DemoReset   bool           `json:"demoResetEnabled"`
-	GoalTypes   []GoalTypeDTO  `json:"goalTypes"`
+	Nav           []NavItemDTO   `json:"nav"`
+	GraphPicks    []GraphPickDTO `json:"graphPicks"`
+	GraphSkills   []GraphPickDTO `json:"graphSkills"`
+	DemoReset     bool           `json:"demoResetEnabled"`
+	AIGoalEnabled bool           `json:"aiGoalEnabled"`
+	GoalTypes     []GoalTypeDTO  `json:"goalTypes"`
 }
 
 type GoalTypeDTO struct {
-	Value       string `json:"value"`
-	Label       string `json:"label"`
-	Description string `json:"description"`
+	Value           string `json:"value"`
+	Label           string `json:"label"`
+	Description     string `json:"description"`
+	DefaultGoalText string `json:"defaultGoalText"`
 }
 
 var defaultGraphPicks = []GraphPickDTO{
@@ -47,14 +49,25 @@ func (a *API) Meta() MetaDTO {
 			{Key: "progress", Label: "Progress", Route: "/progress"},
 			{Key: "advisor", Label: "Advisor", Route: "/advisor"},
 		},
-		GraphPicks:  append([]GraphPickDTO(nil), defaultGraphPicks...),
-		GraphSkills: taxonomyPicks(a.Service.Taxonomy),
-		DemoReset:   a.DemoResetEnabled,
+		GraphPicks:    append([]GraphPickDTO(nil), defaultGraphPicks...),
+		GraphSkills:   taxonomyPicks(a.Service.Taxonomy),
+		DemoReset:     a.DemoResetEnabled,
+		AIGoalEnabled: AIGoalEnabled(),
 		GoalTypes: []GoalTypeDTO{
-			{Value: "role", Label: "Role", Description: "Target a new job or title."},
-			{Value: "project", Label: "Project", Description: "Build something specific, like a Go HTTP API."},
-			{Value: "new_stack", Label: "New stack", Description: "Learn a technology outside your comfort zone."},
+			goalTypeMeta("role", "Role", "Target a new job or title."),
+			goalTypeMeta("project", "Project", "Build something specific, like a Go HTTP API."),
+			goalTypeMeta("new_stack", "New stack", "Learn a technology outside your comfort zone."),
 		},
+	}
+}
+
+func goalTypeMeta(value, label, description string) GoalTypeDTO {
+	text, _ := learning.GoalTemplateText(value)
+	return GoalTypeDTO{
+		Value:           value,
+		Label:           label,
+		Description:     description,
+		DefaultGoalText: text,
 	}
 }
 

@@ -3,6 +3,34 @@
   margin: 0 0 1.25rem;
 }
 
+.proposal-heading {
+  margin: 0 0 1rem;
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+
+.path-preview {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+
+  h3 {
+    margin: 0 0 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    color: rgba(0, 0, 0, 0.6);
+  }
+
+  ol {
+    margin: 0;
+    padding-left: 1.25rem;
+    line-height: 1.45;
+  }
+}
+
 .proposal-entries {
   display: flex;
   flex-direction: column;

@@ -5,6 +5,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ApiClient } from '../../core/api-client.service';
 import { DashboardService } from '../../core/dashboard.service';
+import { MetaService } from '../../core/meta.service';
 import { PlanErrorComponent } from '../../shared/plan-error.component';
 
 @Component({
@@ -25,7 +26,18 @@ export class AdvisorComponent implements OnInit {
 
   readonly requesting = signal(false);
 
-  constructor(readonly dashboard: DashboardService) {}
+  constructor(
+    readonly dashboard: DashboardService,
+    readonly meta: MetaService,
+  ) {}
+
+  skillName(graphId?: number): string {
+    if (!graphId) {
+      return '';
+    }
+    const sk = this.meta.meta()?.graphSkills?.find((s) => s.id === graphId);
+    return sk?.name ?? `skill ${graphId}`;
+  }
 
   ngOnInit(): void {
     void this.dashboard.refresh();

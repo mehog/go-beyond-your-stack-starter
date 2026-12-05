@@ -55,6 +55,10 @@ export interface AdvisorProposal {
 export interface PendingProposal {
   bridge_notes: string;
   proposals: AdvisorProposal[];
+  title?: string;
+  before?: string[];
+  after?: string[];
+  pathKeys?: string[];
 }
 
 export interface Dashboard {
@@ -79,7 +83,13 @@ export interface Meta {
   graphPicks: { id: number; name: string }[];
   graphSkills: { id: number; name: string }[];
   demoResetEnabled: boolean;
-  goalTypes: { value: string; label: string; description: string }[];
+  aiGoalEnabled: boolean;
+  goalTypes: {
+    value: string;
+    label: string;
+    description: string;
+    defaultGoalText: string;
+  }[];
 }
 
 export interface ProfileUpdate {

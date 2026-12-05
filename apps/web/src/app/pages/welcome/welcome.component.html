@@ -103,6 +103,11 @@
         }
         @case (4) {
           <h2>Describe your goal</h2>
+          @if (!aiGoalEnabled()) {
+            <p class="ai-mode-hint">
+              AI mode is not available. This goal uses a fixed skill template.
+            </p>
+          }
           <form [formGroup]="goalTextForm" (ngSubmit)="continueGoalText()">
             <mat-form-field appearance="outline" class="full-width">
               <mat-label>Goal</mat-label>

@@ -9,11 +9,40 @@
         ~{{ d.remainingMinutes }} minutes remaining (~{{ d.daysEstimate }} days at
         {{ d.profile.dailyBudgetMinutes }} min/day).
       </p>
+      <mat-card appearance="outlined" class="next-step-card">
+        <mat-card-header>
+          <mat-card-title>Next step</mat-card-title>
+        </mat-card-header>
+        <mat-card-content>
+          @if (d.nextStep) {
+            <div class="next-step-row">
+              <p class="next-step-text">
+                <strong>{{ d.nextStep.name }}</strong> — {{ d.nextStep.minutes }} minutes
+              </p>
+              <button
+                mat-flat-button
+                color="primary"
+                type="button"
+                class="path-mark-done"
+                (click)="complete(d.nextStep)"
+              >
+                Mark done
+              </button>
+            </div>
+          } @else {
+            <p class="next-step-empty">All steps complete for the current goal.</p>
+          }
+        </mat-card-content>
+      </mat-card>
       <mat-card appearance="outlined" class="path-card">
         <mat-card-content>
           <ol class="path-steps">
             @for (step of d.path; track step.skillKey) {
-              <li class="path-step" [class.path-step--done]="step.completed">
+              <li
+                class="path-step"
+                [class.path-step--done]="step.completed"
+                [class.path-step--next]="d.nextStep?.skillKey === step.skillKey"
+              >
                 <span class="path-status" aria-hidden="true">
                   @if (step.completed) {
                     <mat-icon color="primary">check_circle</mat-icon>

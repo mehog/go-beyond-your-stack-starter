@@ -6,6 +6,16 @@ import (
 )
 
 // Edge is a hard prerequisite: Before must be satisfied before After.
+// OrderViolationError is returned when a path order breaks a hard prerequisite edge.
+type OrderViolationError struct {
+	Before int64
+	After  int64
+}
+
+func (e *OrderViolationError) Error() string {
+	return fmt.Sprintf("skill %d must come before %d", e.Before, e.After)
+}
+
 type Edge struct {
 	Before int64
 	After  int64
@@ -116,7 +126,7 @@ func (pg *PrerequisiteGraph) ValidateOrder(order []int64) error {
 			continue
 		}
 		if pos[e.Before] > pos[e.After] {
-			return fmt.Errorf("skill %d must come before %d", e.Before, e.After)
+			return &OrderViolationError{Before: e.Before, After: e.After}
 		}
 	}
 	return nil

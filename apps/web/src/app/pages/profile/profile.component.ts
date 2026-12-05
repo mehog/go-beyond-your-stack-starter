@@ -97,13 +97,34 @@ export class ProfileComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    void this.meta.init();
+    void this.meta.init().then(() => this.syncGoalTextField());
     void this.dashboard.refresh().then((d) => {
       if (d) {
         this.form.patchValue(d.profile);
+        this.syncGoalTextField();
       }
     });
+    this.form.controls.goalType.valueChanges.subscribe(() => this.syncGoalTextField());
     this.addSkillSearch.valueChanges.subscribe((v) => this.addSkillSearchText.set(v));
+  }
+
+  aiGoalEnabled(): boolean {
+    return this.meta.meta()?.aiGoalEnabled ?? false;
+  }
+
+  syncGoalTextField(): void {
+    const control = this.form.controls.goalText;
+    if (this.aiGoalEnabled()) {
+      control.enable({ emitEvent: false });
+      return;
+    }
+    const goalType = this.form.controls.goalType.value;
+    const text =
+      this.meta.meta()?.goalTypes?.find((g) => g.value === goalType)?.defaultGoalText ?? '';
+    if (text) {
+      control.setValue(text, { emitEvent: false });
+    }
+    control.disable({ emitEvent: false });
   }
 
   levelValue(label: string): string {

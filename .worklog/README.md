@@ -46,7 +46,7 @@
 - **Why:** Core capabilities must work with the model off.
 - **Agent's role:** Implemented schema, seed data, and planner inputs.
 - **Commits:** `7e452e0`
-- **Looking back:** Role, project, and new_stack templates in `internal/learning/goal_templates.go`; welcome finish applies the chosen template once (`applyGoalTemplate`); Profile saves later only change labels.
+- **Looking back:** Role, project, and new_stack templates in `internal/learning/goal_templates.go`; welcome finish applies the chosen template once (`applyGoalTemplate`); Profile saves later only change labels. Free-text editing gated on `aiGoalEnabled` (D11); requirements still template-based until LLM mapping exists.
 
 ### D4. Taxonomy vs prerequisite graph
 
@@ -82,7 +82,7 @@
 - **Why:** Shows production adapter behavior without depending on an outage.
 - **Agent's role:** `internal/advisor` + handler tests.
 - **Commits:** `7e452e0`
-- **Looking back:** Same; could add retry backoff in UI.
+- **Looking back:** Reorder proposals constrained to legal moves with preview and stale-path guard (D12); could add retry backoff in UI.
 
 ### D7. Pivot from SSR to Angular + JSON API
 
@@ -130,7 +130,31 @@
 - **Why:** Advisor accept must change Learning path order and surface Moved/Dropped on Progress when the user accepts structured proposals.
 - **Agent's role:** `AcceptAdvisor`, store snapshot helpers, planner ordering tests, accept integration test.
 - **Commits:** `c9f2f88`
-- **Looking back:** Progress diff is meaningful right after accept because baseline is frozen; later gap edits promote prior snapshot to baseline when order changes.
+- **Looking back:** Progress diff is meaningful right after accept because baseline is frozen; later gap edits promote prior snapshot to baseline when order changes. Reorder offers validated at request and accept time (D12).
+
+### D11. Gate free-text goals on live advisor configuration
+
+- **When:** post-D10 iteration
+- **Area:** data / UI / agent feature
+- **Context:** Goal text was editable but gap/path still followed deterministic templates (`goalType` + `applyGoalTemplate`). Free text could mislead users and the LLM (e.g. “Learn Rust”) without mapping text → requirements. The client must not read `LLM_API_KEY`.
+- **Options considered:** always editable text; hide text entirely in static mode; gate editability on a server flag and force canned copy when off.
+- **Choice:** `AIGoalEnabled()` true only when `ADVISOR_MODE=http` and `LLM_API_KEY` is set. Expose `aiGoalEnabled` and per–goal-type `defaultGoalText` on `GET /api/v1/meta`. When AI is off, `UpdateProfile` replaces `goalText` with the template sentence; welcome/profile disable the field and show fixed-template hint. LLM-derived requirements from free text deferred.
+- **Why:** Honest UX: templates drive the plan offline; live mode unlocks the field for a future mapping step without exposing secrets.
+- **Agent's role:** `env.go`, `meta.go`, `mutations.go`, `GoalTemplateText`, Angular welcome/profile + `api.ts`.
+- **Commits:** `0313b6e`
+- **Looking back:** Extends D3; path/gap still template-driven until a follow-up maps text → `goal_requirements` when `aiGoalEnabled`.
+
+### D12. Advisor reorders limited to legal moves, with preview and accept guards
+
+- **When:** post-D10 iteration
+- **Area:** agent feature / planner / UI
+- **Context:** HTTP advisor could propose reorders that violated hard prerequisites; Accept returned 400 (`skill 233 must come before 52`) while the UI still offered Accept and showed generic HTTP errors.
+- **Options considered:** loosen graph edges; accept-only validation; compute legal reorders server-side, constrain the model, preview simulated path, revalidate on accept.
+- **Choice:** `LegalReorderMoves` enumerates prerequisite-safe moves. If none, pending proposal has no actions and bridge text *Your current order already respects the prerequisites.* Otherwise the model picks one listed move; server simulates, stores `title`, `before`, `after`, `pathKeys`; UI shows preview and hides Accept when empty. Accept checks `pathKeys` fingerprint and maps `OrderViolationError` to skill names; client unwraps JSON error bodies for 4xx.
+- **Why:** Advisor suggestions must be applicable before Accept; extends D6 (constrained agent) and D10 (honored order) without weakening D4 prerequisites.
+- **Agent's role:** `reorder_moves.go`, `advisor_finalize.go`, `service.go` / `http.go`, `AcceptAdvisor`, `api-client.service.ts`, advisor page.
+- **Commits:** `0313b6e`
+- **Looking back:** Waive proposals still supported (e.g. static demo). One reorder per request in HTTP mode; illegal model output is dropped at finalize.
 
 ## Anything else
 
@@ -139,3 +163,5 @@ Known limitation: single demo profile in the UI (schema supports more). Planner 
 Dev ergonomics: `npm run dev:api` sources `.env`; `go run ./cmd/server` loads `.env` via `cmd/server/dotenv.go` when present (see `.env.example`).
 
 Gap section polish: filterable add-skill chips, autocomplete and custom skills API, prerequisite **Skip** (waived) with dependents locked in UI; advisor proposal rationale shown without list truncation.
+
+Path page highlights `dashboard.nextStep` with a next-step card and row highlight. Advisor proposal lines use taxonomy names from meta (preview title/before/after when D12 enrichment is present).

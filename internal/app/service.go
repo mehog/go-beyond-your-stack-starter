@@ -97,17 +97,33 @@ func (s *Service) RequestAdvice(ctx context.Context, profileID int64) (advisor.P
 	if err != nil {
 		return advisor.ProposalPayload{}, err
 	}
-	req := advisor.Request{
-		ProfileSummary: s.ProfileSummary(st),
-		GoalText:       st.Profile.GoalText,
-		Path:           res.Path,
-		Gap:            res.Gap,
+	keys := KeysFromSteps(res.Path)
+	legal := s.legalReordersForPath(keys)
+
+	var payload advisor.ProposalPayload
+	if len(legal) == 0 {
+		payload = advisor.ProposalPayload{
+			BridgeNotes: bridgeNoLegalMoves,
+			PathKeys:    learning.PathKeyStrings(keys),
+			Before:      pathStepNames(res.Path),
+			After:       pathStepNames(res.Path),
+		}
+	} else {
+		req := advisor.Request{
+			ProfileSummary: s.ProfileSummary(st),
+			GoalText:       st.Profile.GoalText,
+			Path:           res.Path,
+			Gap:            res.Gap,
+			LegalReorders:  legalReordersDTO(legal, s.graphName),
+		}
+		raw, err := s.Advisor.Advise(ctx, req)
+		if err != nil {
+			return advisor.ProposalPayload{}, err
+		}
+		raw = advisor.SanitizePayload(raw, s.AllowedGraphIDs(res))
+		payload = s.finalizeAdvicePayload(st, res, keys, legal, raw)
 	}
-	payload, err := s.Advisor.Advise(ctx, req)
-	if err != nil {
-		return advisor.ProposalPayload{}, err
-	}
-	payload = advisor.SanitizePayload(payload, s.AllowedGraphIDs(res))
+
 	raw, err := json.Marshal(payload)
 	if err != nil {
 		return advisor.ProposalPayload{}, err
@@ -116,6 +132,23 @@ func (s *Service) RequestAdvice(ctx context.Context, profileID int64) (advisor.P
 		return advisor.ProposalPayload{}, err
 	}
 	return payload, nil
+}
+
+func legalReordersDTO(legal []learning.ReorderMove, name func(int64) string) []advisor.LegalReorder {
+	out := make([]advisor.LegalReorder, len(legal))
+	for i, m := range legal {
+		afterName := ""
+		if m.AfterGraphID != 0 {
+			afterName = name(m.AfterGraphID)
+		}
+		out[i] = advisor.LegalReorder{
+			MoveGraphID:  m.MoveGraphID,
+			AfterGraphID: m.AfterGraphID,
+			MoveName:     name(m.MoveGraphID),
+			AfterName:    afterName,
+		}
+	}
+	return out
 }
 
 func KeysFromSteps(steps []learning.PathStep) []learning.SkillKey {

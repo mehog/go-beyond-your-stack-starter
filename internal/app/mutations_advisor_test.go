@@ -58,11 +58,15 @@ func TestAcceptAdvisorReorderPersistsOrder(t *testing.T) {
 		t.Skip("need graph skills on path")
 	}
 
+	if _, err := learning.ApplyReorderProposal(apiApp.Service.Prereqs, keys, move, after); err != nil {
+		t.Skip(err)
+	}
 	payload, _ := json.Marshal(advisor.ProposalPayload{
 		BridgeNotes: "test",
 		Proposals: []advisor.Proposal{
 			{Type: "reorder", GraphID: move, AfterGraph: after, Rationale: "demo"},
 		},
+		PathKeys: learning.PathKeyStrings(keys),
 	})
 	propID, err := apiApp.Service.Store.SaveProposal(ctx, apiApp.ProfileID, payload)
 	if err != nil {
