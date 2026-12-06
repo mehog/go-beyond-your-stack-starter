@@ -43,8 +43,9 @@ type PlanInput struct {
 	Additions     []Requirement
 	Waivers       map[SkillKey]struct{}
 	Completions   map[SkillKey]struct{}
-	PathOrderKeys []SkillKey // saved path order (snapshot_json)
-	PreviousKeys  []SkillKey // diff baseline (previous_json)
+	PathOrderKeys []SkillKey         // saved path order (snapshot_json)
+	PreviousKeys  []SkillKey         // diff baseline (previous_json)
+	CustomPrereqs *PrerequisiteGraph // per-profile AI graph edges (custom skill ids); nil = legacy behavior
 }
 
 type PlanResult struct {
@@ -66,15 +67,30 @@ func Plan(in PlanInput) (PlanResult, error) {
 	}
 
 	graphRequired := GraphRequiredIDs(in)
-	closure := in.Prereqs.ClosureFor(graphRequired)
-	for id := range closure {
-		key := GraphKey(id)
-		if _, ok := targets[key]; !ok {
-			targets[key] = LevelWorking
+	var customRequired map[int64]struct{}
+	if in.CustomPrereqs != nil {
+		customRequired = CustomRequiredIDs(in)
+		closure := in.CustomPrereqs.ClosureFor(customRequired)
+		for id := range closure {
+			key := CustomKey(id)
+			if _, ok := targets[key]; !ok {
+				targets[key] = LevelWorking
+			}
+		}
+	} else {
+		closure := in.Prereqs.ClosureFor(graphRequired)
+		for id := range closure {
+			key := GraphKey(id)
+			if _, ok := targets[key]; !ok {
+				targets[key] = LevelWorking
+			}
 		}
 	}
 	for key := range in.Waivers {
 		if key.GraphID != 0 && in.Prereqs.HasHardDependent(graphRequired, key.GraphID) {
+			return PlanResult{}, fmt.Errorf("cannot waive %s: still required as prerequisite", in.Taxonomy.Name(key, in.CustomNames))
+		}
+		if key.CustomID != 0 && in.CustomPrereqs != nil && in.CustomPrereqs.HasHardDependent(customRequired, key.CustomID) {
 			return PlanResult{}, fmt.Errorf("cannot waive %s: still required as prerequisite", in.Taxonomy.Name(key, in.CustomNames))
 		}
 		delete(targets, key)
@@ -164,7 +180,15 @@ func (in PlanInput) buildStep(key SkillKey, target Level) (PathStep, error) {
 	_ = years
 	name := in.Taxonomy.Name(key, in.CustomNames)
 	var prereqNames []string
-	if key.GraphID != 0 {
+	switch {
+	case key.CustomID != 0 && in.CustomPrereqs != nil:
+		for _, b := range in.CustomPrereqs.DirectBefore(key.CustomID) {
+			if name, ok := in.CustomNames[b]; ok {
+				prereqNames = append(prereqNames, name)
+			}
+		}
+		sort.Strings(prereqNames)
+	case key.GraphID != 0:
 		for _, b := range in.Prereqs.DirectBefore(key.GraphID) {
 			prereqNames = append(prereqNames, in.Taxonomy.ByID[b].Name)
 		}
@@ -204,18 +228,39 @@ func (in PlanInput) orderPath(keys []SkillKey, targets map[SkillKey]Level) ([]Sk
 	sort.Slice(graphIDs, func(i, j int) bool {
 		return in.Taxonomy.ByID[graphIDs[i]].Name < in.Taxonomy.ByID[graphIDs[j]].Name
 	})
-	orderedGraph, err := topoSort(in.Prereqs, graphIDs)
-	if err != nil {
-		return nil, err
-	}
 	var out []SkillKey
-	for _, id := range orderedGraph {
-		out = append(out, graphSet[id])
+	if len(graphIDs) > 0 {
+		orderedGraph, err := topoSort(in.Prereqs, graphIDs)
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range orderedGraph {
+			out = append(out, graphSet[id])
+		}
 	}
-	sort.Slice(customs, func(i, j int) bool {
-		return in.Taxonomy.Name(customs[i], in.CustomNames) < in.Taxonomy.Name(customs[j], in.CustomNames)
-	})
-	out = append(out, customs...)
+	if in.CustomPrereqs != nil && len(customs) > 0 {
+		customIDs := make([]int64, len(customs))
+		customSet := make(map[int64]SkillKey, len(customs))
+		for i, k := range customs {
+			customIDs[i] = k.CustomID
+			customSet[k.CustomID] = k
+		}
+		sort.Slice(customIDs, func(i, j int) bool {
+			return in.CustomNames[customIDs[i]] < in.CustomNames[customIDs[j]]
+		})
+		orderedCustom, err := topoSort(in.CustomPrereqs, customIDs)
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range orderedCustom {
+			out = append(out, customSet[id])
+		}
+	} else {
+		sort.Slice(customs, func(i, j int) bool {
+			return in.Taxonomy.Name(customs[i], in.CustomNames) < in.Taxonomy.Name(customs[j], in.CustomNames)
+		})
+		out = append(out, customs...)
+	}
 	return out, nil
 }
 
@@ -259,7 +304,23 @@ func (in PlanInput) orderFromSavedHint(want map[SkillKey]struct{}) ([]SkillKey, 
 			return nil, false
 		}
 	}
+	cids := customIDsFromKeys(out)
+	if len(cids) > 0 && in.CustomPrereqs != nil {
+		if err := in.CustomPrereqs.ValidateOrder(cids); err != nil {
+			return nil, false
+		}
+	}
 	return out, true
+}
+
+func customIDsFromKeys(keys []SkillKey) []int64 {
+	var ids []int64
+	for _, k := range keys {
+		if k.CustomID != 0 {
+			ids = append(ids, k.CustomID)
+		}
+	}
+	return ids
 }
 
 func graphIDsFromKeys(keys []SkillKey) []int64 {

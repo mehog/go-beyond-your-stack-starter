@@ -10,6 +10,7 @@ export interface Profile {
   goalText: string;
   dailyBudgetMinutes: number;
   isDemo?: boolean;
+  useAiGraph?: boolean;
 }
 
 export interface SkillRow {
@@ -94,12 +95,46 @@ export interface Meta {
   graphSkills: { id: number; name: string }[];
   demoResetEnabled: boolean;
   aiGoalEnabled: boolean;
+  aiPoweredGraph: boolean;
   goalTypes: {
     value: string;
     label: string;
     description: string;
     defaultGoalText: string;
   }[];
+}
+
+export interface GraphSuggestInput {
+  goalType: string;
+  goalText: string;
+}
+
+export interface GraphSkillDTO {
+  name: string;
+  targetLevel: string;
+}
+
+export interface GraphEdgeDTO {
+  before: string;
+  after: string;
+}
+
+export interface GraphDraft {
+  skills: GraphSkillDTO[];
+  prerequisites: GraphEdgeDTO[];
+  suggestions: string[];
+}
+
+export interface GraphClaimDTO {
+  name: string;
+  level: string;
+  years: number;
+}
+
+export interface GraphCommitBody {
+  skills: GraphSkillDTO[];
+  prerequisites: GraphEdgeDTO[];
+  claims: GraphClaimDTO[];
 }
 
 export interface ProfileUpdate {

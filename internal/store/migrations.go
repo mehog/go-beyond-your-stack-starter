@@ -9,7 +9,15 @@ CREATE TABLE IF NOT EXISTS profiles (
 	goal_type TEXT NOT NULL CHECK (goal_type IN ('role','project','new_stack')),
 	goal_text TEXT NOT NULL,
 	daily_budget_minutes INTEGER NOT NULL DEFAULT 20 CHECK (daily_budget_minutes > 0 AND daily_budget_minutes <= 480),
-	is_demo INTEGER NOT NULL DEFAULT 0 CHECK (is_demo IN (0, 1))
+	is_demo INTEGER NOT NULL DEFAULT 0 CHECK (is_demo IN (0, 1)),
+	use_ai_graph INTEGER NOT NULL DEFAULT 0 CHECK (use_ai_graph IN (0, 1))
+);
+
+CREATE TABLE IF NOT EXISTS skill_prerequisites (
+	profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+	before_custom_id INTEGER NOT NULL REFERENCES custom_skills(id) ON DELETE CASCADE,
+	after_custom_id INTEGER NOT NULL REFERENCES custom_skills(id) ON DELETE CASCADE,
+	PRIMARY KEY (profile_id, before_custom_id, after_custom_id)
 );
 
 CREATE TABLE IF NOT EXISTS custom_skills (

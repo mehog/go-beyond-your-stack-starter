@@ -25,7 +25,7 @@ func (s *Service) LoadProfileState(ctx context.Context, profileID int64) (*store
 }
 
 func (s *Service) PlanInputFromState(st *store.DashboardState) learning.PlanInput {
-	return learning.PlanInput{
+	in := learning.PlanInput{
 		Taxonomy:      s.Taxonomy,
 		Prereqs:       s.Prereqs,
 		CustomNames:   st.CustomNames,
@@ -37,6 +37,16 @@ func (s *Service) PlanInputFromState(st *store.DashboardState) learning.PlanInpu
 		PathOrderKeys: st.SnapshotKeys,
 		PreviousKeys:  st.DiffBaselineKeys,
 	}
+	if AIPoweredGraph() && st.Profile.UseAIGraph {
+		edges := st.CustomPrereqEdges
+		if edges == nil {
+			edges = []learning.Edge{}
+		}
+		if pg, err := learning.NewPrerequisiteGraph(edges); err == nil {
+			in.CustomPrereqs = pg
+		}
+	}
+	return in
 }
 
 func (s *Service) PlanState(st *store.DashboardState) (learning.PlanResult, error) {

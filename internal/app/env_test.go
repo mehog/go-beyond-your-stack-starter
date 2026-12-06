@@ -20,3 +20,21 @@ func TestAIGoalEnabled(t *testing.T) {
 		t.Fatal("http with key should enable AI goals")
 	}
 }
+
+func TestAIPoweredGraph(t *testing.T) {
+	if AIPoweredGraph() {
+		t.Fatal("default should be off")
+	}
+	t.Setenv("AI_POWERED_GRAPH", "0")
+	if AIPoweredGraph() {
+		t.Fatal("0 should be off")
+	}
+	t.Setenv("AI_POWERED_GRAPH", "true")
+	if !AIPoweredGraph() {
+		t.Fatal("true should be on")
+	}
+	t.Setenv("AI_POWERED_GRAPH", "1")
+	if !AIPoweredGraph() {
+		t.Fatal("1 should be on")
+	}
+}

@@ -259,11 +259,23 @@ git log -1 --format='%B' <hash> | rg '^Decision:'
 - **Commits:** `e9f21ca`
 - **Looking back:** Extends D12/D13 workspace patterns; accept/dismiss unchanged.
 
+### D19. Flag-gated AI per-profile skill graph
+
+- **When:** post-D18 iteration
+- **Area:** data / agent feature / UI
+- **Context:** Hackathon demo must stay on embedded `skills.json` and `DefaultPrerequisites`; product direction needs LLM-generated goal graphs, trusted self-reported skills, and prerequisites stored per profile.
+- **Options considered:** remap AI skills onto global graph ids; synthetic graph ids inside the planner; custom `c:` keys with optional `CustomPrereqs` on `PlanInput`.
+- **Choice:** `AI_POWERED_GRAPH` env (default off) exposes `aiPoweredGraph` on meta. When on, welcome adds a skills step (LLM suggest chips + free-text level/years). `POST /graph/suggest` and `/graph/commit` persist `custom_skills`, `goal_requirements`, `skill_prerequisites`, and `profile_skills` claims; `profiles.use_ai_graph` selects `CustomPrereqs` in the planner. No verification of claimed levels. Demo account and flag-off path unchanged.
+- **Why:** Isolates dynamic graphs from the seeded Go HTTP demo; API keys stay server-side; failures do not apply partial graphs.
+- **Agent's role:** store migration, advisor graph client, planner `CustomPrereqs`, Angular welcome/profile/gap adjustments.
+- **Commits:** _(pending user commit)_
+- **Looking back:** Advisor reorders remain graph-id-only (AI paths use informational “order already respects prerequisites”). Could extend waive/reorder to custom keys later.
+
 ## Anything else
 
 Decisions from D7 onward use “post-Dn iteration” in **When** because work continued after the official five-day hackathon window; the decisions and commit links are unchanged.
 
-Known limitation: planner time estimates use fixed hours per level step, documented in `internal/learning/level.go`. Each email has its own profile row (D16); demo-only affordances require `profile.isDemo` (D17).
+Known limitation: planner time estimates use fixed hours per level step, documented in `internal/learning/level.go`. Each email has its own profile row (D16); demo-only affordances require `profile.isDemo` (D17). Optional `AI_POWERED_GRAPH=1` enables per-profile LLM skill graphs and onboarding skills capture (D19); default off preserves the embedded demo graph.
 
 Dev ergonomics: `npm run dev:api` sources `.env`; `go run ./cmd/server` loads `.env` via `cmd/server/dotenv.go` when present (see `.env.example`).
 

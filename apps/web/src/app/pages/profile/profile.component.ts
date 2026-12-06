@@ -87,7 +87,14 @@ export class ProfileComponent implements OnInit {
     return names;
   });
 
+  readonly profileUsesAiGraph = computed(
+    () => this.dashboard.data()?.profile.useAiGraph ?? false,
+  );
+
   readonly addableSkills = computed(() => {
+    if (this.profileUsesAiGraph()) {
+      return [];
+    }
     const have = this.profileGraphIds();
     const q = this.addSkillSearchText().trim().toLowerCase();
     const skills = this.meta.meta()?.graphSkills ?? [];
@@ -142,9 +149,13 @@ export class ProfileComponent implements OnInit {
     return this.meta.meta()?.aiGoalEnabled ?? false;
   }
 
+  goalEditingUnlocked(): boolean {
+    return this.aiGoalEnabled() || this.profileUsesAiGraph();
+  }
+
   syncGoalTypeLock(): void {
     const control = this.form.controls.goalType;
-    if (this.aiGoalEnabled()) {
+    if (this.goalEditingUnlocked()) {
       control.enable({ emitEvent: false });
       return;
     }
@@ -152,7 +163,7 @@ export class ProfileComponent implements OnInit {
   }
 
   enforceProjectGoalWhenFixedTemplate(): void {
-    if (this.aiGoalEnabled()) {
+    if (this.goalEditingUnlocked()) {
       return;
     }
     const goalTypeControl = this.form.controls.goalType;
@@ -169,7 +180,7 @@ export class ProfileComponent implements OnInit {
 
   syncGoalTextField(): void {
     const control = this.form.controls.goalText;
-    if (this.aiGoalEnabled()) {
+    if (this.goalEditingUnlocked()) {
       control.enable({ emitEvent: false });
       return;
     }

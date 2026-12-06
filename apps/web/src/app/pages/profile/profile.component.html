@@ -32,7 +32,7 @@
                   }
                 </mat-select>
               </mat-form-field>
-              @if (!aiGoalEnabled()) {
+              @if (!goalEditingUnlocked()) {
                 <p class="ai-mode-hint muted small">{{ fixedTemplateHint }}</p>
               }
               <mat-form-field appearance="outline" class="full-width">
@@ -105,23 +105,34 @@
             }
 
             <div class="add-skill">
-              <mat-form-field appearance="outline" class="full-width">
-                <mat-label>Add a skill you have</mat-label>
-                <input
-                  matInput
-                  [formControl]="addSkillSearch"
-                  [matAutocomplete]="skillAuto"
-                  placeholder="Search or type a skill name"
-                />
-                <mat-autocomplete
-                  #skillAuto="matAutocomplete"
-                  (optionSelected)="addSkillFromGraph($event.option.value)"
-                >
-                  @for (sk of addableSkills(); track sk.id) {
-                    <mat-option [value]="sk.id">{{ sk.name }}</mat-option>
-                  }
-                </mat-autocomplete>
-              </mat-form-field>
+              @if (!profileUsesAiGraph()) {
+                <mat-form-field appearance="outline" class="full-width">
+                  <mat-label>Add a skill you have</mat-label>
+                  <input
+                    matInput
+                    [formControl]="addSkillSearch"
+                    [matAutocomplete]="skillAuto"
+                    placeholder="Search or type a skill name"
+                  />
+                  <mat-autocomplete
+                    #skillAuto="matAutocomplete"
+                    (optionSelected)="addSkillFromGraph($event.option.value)"
+                  >
+                    @for (sk of addableSkills(); track sk.id) {
+                      <mat-option [value]="sk.id">{{ sk.name }}</mat-option>
+                    }
+                  </mat-autocomplete>
+                </mat-form-field>
+              } @else {
+                <mat-form-field appearance="outline" class="full-width">
+                  <mat-label>Add a skill you have</mat-label>
+                  <input
+                    matInput
+                    [formControl]="addSkillSearch"
+                    placeholder="Skill name"
+                  />
+                </mat-form-field>
+              }
               <button mat-stroked-button type="button" (click)="addSkillByName()" [disabled]="!addSkillSearch.value.trim()">
                 Add skill
               </button>

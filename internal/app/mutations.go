@@ -47,7 +47,8 @@ func (a *API) UpdateProfile(ctx context.Context, profileID int64, in ProfileUpda
 	if _, ok := ParseGoalType(p.GoalType); !ok {
 		return errors.New("invalid goal type")
 	}
-	if !AIGoalEnabled() {
+	stBefore, _ := a.Service.LoadProfileState(ctx, profileID)
+	if !AIGoalEnabled() && !(AIPoweredGraph() && stBefore != nil && stBefore.Profile.UseAIGraph) {
 		if text, ok := learning.GoalTemplateText(p.GoalType); ok {
 			p.GoalText = text
 		}
@@ -90,7 +91,7 @@ func (a *API) AddGapRequirement(ctx context.Context, profileID int64, in GapRequ
 		target = learning.LevelStrong
 	}
 	before := a.pathNamesBefore(ctx, profileID)
-	if hasCustom {
+	if hasCustom && !a.profileUsesAIGraph(ctx, profileID) {
 		name := strings.TrimSpace(in.CustomSkillName)
 		if id, ok := a.Service.Taxonomy.ByName[learning.NormalizeSkillName(name)]; ok {
 			hasGraph = true
@@ -189,7 +190,8 @@ func (a *API) UpsertProfileSkill(ctx context.Context, profileID int64, in Profil
 		return errors.New("provide graphSkillId or customSkillName")
 	}
 	before := a.pathNamesBefore(ctx, profileID)
-	if hasCustom {
+	aiGraph := a.profileUsesAIGraph(ctx, profileID)
+	if hasCustom && !aiGraph {
 		name := strings.TrimSpace(in.CustomSkillName)
 		if id, ok := a.Service.Taxonomy.ByName[learning.NormalizeSkillName(name)]; ok {
 			hasGraph = true

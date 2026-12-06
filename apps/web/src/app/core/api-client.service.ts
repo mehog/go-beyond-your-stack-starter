@@ -7,6 +7,9 @@ import {
   ApiEnvelope,
   Dashboard,
   Meta,
+  GraphCommitBody,
+  GraphDraft,
+  GraphSuggestInput,
   ProfileSkillUpdate,
   ProfileUpdate,
 } from '../models/api';
@@ -62,11 +65,34 @@ export class ApiClient {
     );
   }
 
-  updateProfile(body: ProfileUpdate): Promise<void> {
+  updateProfile(body: ProfileUpdate, profileId?: number): Promise<void> {
+    const headers = profileId ? { 'X-Profile-Id': String(profileId) } : undefined;
     return this.fromHttp(
       this.http.put<ApiEnvelope<{ status: string }>>(`${environment.apiBase}/profile`, body, {
         withCredentials: true,
+        headers,
       }),
+    ).then(() => undefined);
+  }
+
+  suggestGraph(body: GraphSuggestInput): Promise<GraphDraft> {
+    return this.fromHttp(
+      this.http.post<ApiEnvelope<GraphDraft>>(`${environment.apiBase}/graph/suggest`, body, {
+        withCredentials: true,
+      }),
+    );
+  }
+
+  commitGraph(body: GraphCommitBody, profileId: number): Promise<void> {
+    return this.fromHttp(
+      this.http.post<ApiEnvelope<{ status: string }>>(
+        `${environment.apiBase}/graph/commit`,
+        body,
+        {
+          withCredentials: true,
+          headers: { 'X-Profile-Id': String(profileId) },
+        },
+      ),
     ).then(() => undefined);
   }
 

@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -6,6 +6,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSelectModule } from '@angular/material/select';
 import { AccountService } from '../../core/account.service';
 import { ApiClient } from '../../core/api-client.service';
 import {
@@ -14,10 +15,16 @@ import {
   ONBOARDING_PROJECT_ONLY_HINT,
 } from '../../core/demo-goal';
 import { MetaService } from '../../core/meta.service';
-import { ProfileUpdate } from '../../models/api';
+import { GraphClaimDTO, GraphDraft, ProfileUpdate } from '../../models/api';
 
-/** 0 landing; 1–6 quiz */
-const QUIZ_STEPS = 6;
+const QUIZ_STEPS_LEGACY = 6;
+const QUIZ_STEPS_AI = 7;
+
+interface ClaimedSkill {
+  name: string;
+  level: string;
+  years: number;
+}
 
 @Component({
   selector: 'app-welcome',
@@ -30,6 +37,7 @@ const QUIZ_STEPS = 6;
     MatInputModule,
     MatIconModule,
     MatProgressSpinnerModule,
+    MatSelectModule,
   ],
   templateUrl: './welcome.component.html',
   styleUrl: './welcome.component.scss',
@@ -43,6 +51,20 @@ export class WelcomeComponent implements OnInit {
   readonly step = signal(0);
   readonly submitting = signal(false);
   readonly registerError = signal('');
+
+  readonly graphDraft = signal<GraphDraft | null>(null);
+  readonly graphSuggestLoading = signal(false);
+  readonly graphSuggestError = signal('');
+  readonly claimedSkills = signal<ClaimedSkill[]>([]);
+  readonly pendingProfileId = signal<number | null>(null);
+
+  readonly freeSkillName = this.fb.nonNullable.control('');
+  readonly freeSkillLevel = this.fb.nonNullable.control('working');
+  readonly freeSkillYears = this.fb.nonNullable.control(1, [
+    Validators.required,
+    Validators.min(0),
+    Validators.max(60),
+  ]);
 
   readonly nameForm = this.fb.nonNullable.group({
     displayName: ['', Validators.required],
@@ -63,19 +85,33 @@ export class WelcomeComponent implements OnInit {
     email: ['', [Validators.required, Validators.email]],
   });
 
+  readonly levelOptions = [
+    { value: 'none', label: 'None' },
+    { value: 'learning', label: 'Learning' },
+    { value: 'working', label: 'Working' },
+    { value: 'strong', label: 'Strong' },
+  ];
+
   goalType = '';
 
   constructor(readonly meta: MetaService) {}
+
+  readonly quizStepCount = computed(() =>
+    this.aiPoweredGraph() ? QUIZ_STEPS_AI : QUIZ_STEPS_LEGACY,
+  );
+
+  readonly quizSegments = computed(() =>
+    Array.from({ length: this.quizStepCount() }, (_, i) => i),
+  );
 
   ngOnInit(): void {
     void this.meta.init();
   }
 
-  readonly quizSegments = Array.from({ length: QUIZ_STEPS }, (_, i) => i);
-
   progressIndex(): number {
     const s = this.step();
-    if (s <= 0 || s > QUIZ_STEPS) {
+    const max = this.quizStepCount();
+    if (s <= 0 || s > max) {
       return 0;
     }
     return s - 1;
@@ -98,14 +134,14 @@ export class WelcomeComponent implements OnInit {
     if (this.nameForm.invalid) {
       return;
     }
-    if (!this.aiGoalEnabled()) {
+    if (!this.onboardingGoalUnlocked()) {
       this.goalType = DEMO_CANONICAL_GOAL_TYPE;
     }
     this.step.set(2);
   }
 
   pickGoalType(value: string): void {
-    if (!this.aiGoalEnabled() && value !== DEMO_CANONICAL_GOAL_TYPE) {
+    if (!this.onboardingGoalUnlocked() && value !== DEMO_CANONICAL_GOAL_TYPE) {
       return;
     }
     this.goalType = value;
@@ -113,7 +149,7 @@ export class WelcomeComponent implements OnInit {
   }
 
   goalTypeSelectable(value: string): boolean {
-    if (this.aiGoalEnabled()) {
+    if (this.onboardingGoalUnlocked()) {
       return true;
     }
     return value === DEMO_CANONICAL_GOAL_TYPE;
@@ -131,9 +167,17 @@ export class WelcomeComponent implements OnInit {
     return this.meta.meta()?.aiGoalEnabled ?? false;
   }
 
+  aiPoweredGraph(): boolean {
+    return this.meta.meta()?.aiPoweredGraph ?? false;
+  }
+
+  onboardingGoalUnlocked(): boolean {
+    return this.aiGoalEnabled() || this.aiPoweredGraph();
+  }
+
   syncGoalTextField(): void {
     const control = this.goalTextForm.controls.goalText;
-    if (this.aiGoalEnabled()) {
+    if (this.onboardingGoalUnlocked()) {
       control.enable();
       return;
     }
@@ -153,14 +197,93 @@ export class WelcomeComponent implements OnInit {
     if (this.goalTextForm.invalid) {
       return;
     }
+    if (this.aiPoweredGraph()) {
+      this.step.set(5);
+      void this.loadGraphSuggest();
+      return;
+    }
     this.step.set(5);
+  }
+
+  continueSkills(): void {
+    if (!this.graphDraft()) {
+      return;
+    }
+    this.step.set(6);
   }
 
   continueBudget(): void {
     if (this.budgetForm.invalid) {
       return;
     }
-    this.step.set(6);
+    this.step.set(this.aiPoweredGraph() ? 7 : 6);
+  }
+
+  async loadGraphSuggest(): Promise<void> {
+    this.graphSuggestLoading.set(true);
+    this.graphSuggestError.set('');
+    this.graphDraft.set(null);
+    try {
+      const draft = await this.api.suggestGraph({
+        goalType: this.goalType,
+        goalText: this.goalTextForm.getRawValue().goalText.trim(),
+      });
+      this.graphDraft.set(draft);
+    } catch (e: unknown) {
+      const err = e as Error;
+      this.graphSuggestError.set(err.message || 'Could not suggest skills');
+    } finally {
+      this.graphSuggestLoading.set(false);
+    }
+  }
+
+  isClaimed(name: string): boolean {
+    const norm = name.trim().toLowerCase();
+    return this.claimedSkills().some((c) => c.name.trim().toLowerCase() === norm);
+  }
+
+  toggleSuggestion(name: string): void {
+    if (this.isClaimed(name)) {
+      const norm = name.trim().toLowerCase();
+      this.claimedSkills.update((list) =>
+        list.filter((c) => c.name.trim().toLowerCase() !== norm),
+      );
+      return;
+    }
+    this.claimedSkills.update((list) => [
+      ...list,
+      { name, level: 'working', years: 1 },
+    ]);
+  }
+
+  updateClaim(name: string, level: string, years: number): void {
+    const norm = name.trim().toLowerCase();
+    this.claimedSkills.update((list) =>
+      list.map((c) =>
+        c.name.trim().toLowerCase() === norm ? { name: c.name, level, years } : c,
+      ),
+    );
+  }
+
+  addFreeSkill(): void {
+    const name = this.freeSkillName.value.trim();
+    if (!name) {
+      return;
+    }
+    const norm = name.toLowerCase();
+    if (this.isClaimed(name)) {
+      this.updateClaim(name, this.freeSkillLevel.value, this.freeSkillYears.value);
+      return;
+    }
+    this.claimedSkills.update((list) => [
+      ...list,
+      {
+        name,
+        level: this.freeSkillLevel.value,
+        years: this.freeSkillYears.value,
+      },
+    ]);
+    this.freeSkillName.setValue('');
   }
 
   useDemoAccount(): void {
@@ -191,15 +314,47 @@ export class WelcomeComponent implements OnInit {
       goalType: this.goalType,
       goalText: this.goalTextForm.getRawValue().goalText.trim(),
       dailyBudgetMinutes: this.budgetForm.controls.dailyBudgetMinutes.value,
-      applyGoalTemplate: true,
+      applyGoalTemplate: !this.aiPoweredGraph(),
     };
+    const finishWithProfile = async (profileId: number) => {
+      await this.api.updateProfile(profile, profileId);
+      if (this.aiPoweredGraph()) {
+        const draft = this.graphDraft();
+        if (!draft) {
+          throw new Error('Skill graph draft missing');
+        }
+        const claims: GraphClaimDTO[] = this.claimedSkills().map((c) => ({
+          name: c.name,
+          level: c.level,
+          years: c.years,
+        }));
+        await this.api.commitGraph(
+          {
+            skills: draft.skills,
+            prerequisites: draft.prerequisites,
+            claims,
+          },
+          profileId,
+        );
+      }
+      this.account.save({ email, profileId });
+      await this.router.navigate(['/']);
+    };
+
+    const existingId = this.pendingProfileId();
+    if (existingId) {
+      finishWithProfile(existingId)
+        .catch((e: Error) => this.registerError.set(e.message || 'Registration failed'))
+        .finally(() => this.submitting.set(false));
+      return;
+    }
+
     this.api
       .authRegister(email)
       .then((res) => {
-        this.account.save({ email: res.email, profileId: res.profileId });
-        return this.api.updateProfile(profile);
+        this.pendingProfileId.set(res.profileId);
+        return finishWithProfile(res.profileId);
       })
-      .then(() => this.router.navigate(['/']))
       .catch((e: Error & { httpStatus?: number }) => {
         if (e.httpStatus === 409) {
           this.registerError.set(

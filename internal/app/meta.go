@@ -18,12 +18,13 @@ type GraphPickDTO struct {
 }
 
 type MetaDTO struct {
-	Nav           []NavItemDTO   `json:"nav"`
-	GraphPicks    []GraphPickDTO `json:"graphPicks"`
-	GraphSkills   []GraphPickDTO `json:"graphSkills"`
-	DemoReset     bool           `json:"demoResetEnabled"`
-	AIGoalEnabled bool           `json:"aiGoalEnabled"`
-	GoalTypes     []GoalTypeDTO  `json:"goalTypes"`
+	Nav            []NavItemDTO   `json:"nav"`
+	GraphPicks     []GraphPickDTO `json:"graphPicks"`
+	GraphSkills    []GraphPickDTO `json:"graphSkills"`
+	DemoReset      bool           `json:"demoResetEnabled"`
+	AIGoalEnabled  bool           `json:"aiGoalEnabled"`
+	AIPoweredGraph bool           `json:"aiPoweredGraph"`
+	GoalTypes      []GoalTypeDTO  `json:"goalTypes"`
 }
 
 type GoalTypeDTO struct {
@@ -49,10 +50,11 @@ func (a *API) Meta() MetaDTO {
 			{Key: "progress", Label: "Progress", Route: "/progress"},
 			{Key: "advisor", Label: "Advisor", Route: "/advisor"},
 		},
-		GraphPicks:    append([]GraphPickDTO(nil), defaultGraphPicks...),
-		GraphSkills:   taxonomyPicks(a.Service.Taxonomy),
-		DemoReset:     a.DemoResetEnabled,
-		AIGoalEnabled: AIGoalEnabled(),
+		GraphPicks:     append([]GraphPickDTO(nil), defaultGraphPicks...),
+		GraphSkills:    taxonomyPicks(a.Service.Taxonomy),
+		DemoReset:      a.DemoResetEnabled,
+		AIGoalEnabled:  AIGoalEnabled(),
+		AIPoweredGraph: AIPoweredGraph(),
 		GoalTypes: []GoalTypeDTO{
 			goalTypeMeta("role", "Role", "Target a new job or title."),
 			goalTypeMeta("project", "Project", "Build something specific, like a Go HTTP API."),

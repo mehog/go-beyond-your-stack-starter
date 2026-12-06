@@ -18,6 +18,7 @@ type ProfileDTO struct {
 	GoalText           string `json:"goalText"`
 	DailyBudgetMinutes int    `json:"dailyBudgetMinutes"`
 	IsDemo             bool   `json:"isDemo"`
+	UseAIGraph         bool   `json:"useAiGraph"`
 }
 
 type SkillRowDTO struct {
@@ -185,6 +186,7 @@ func profileFromStore(p store.Profile) ProfileDTO {
 		GoalText:           p.GoalText,
 		DailyBudgetMinutes: p.DailyBudgetMinutes,
 		IsDemo:             p.IsDemo,
+		UseAIGraph:         p.UseAIGraph,
 	}
 }
 

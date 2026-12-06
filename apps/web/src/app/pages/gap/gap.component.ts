@@ -73,11 +73,17 @@ export class GapComponent implements OnInit {
   });
 
   readonly addablePicks = computed(() => {
+    if (this.dashboard.data()?.profile.useAiGraph) {
+      return [];
+    }
     const inGoal = this.gapKeys();
     return (this.meta.meta()?.graphPicks ?? []).filter((p) => !this.hasGraphInGoal(inGoal, p.id));
   });
 
   readonly filteredGraphSkills = computed(() => {
+    if (this.dashboard.data()?.profile.useAiGraph) {
+      return [];
+    }
     const inGoal = this.gapKeys();
     const q = this.skillSearchText().trim().toLowerCase();
     const skills = this.meta.meta()?.graphSkills ?? [];

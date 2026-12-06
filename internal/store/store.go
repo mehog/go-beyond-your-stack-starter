@@ -41,6 +41,14 @@ func (s *Store) migrate() error {
 	_, _ = s.db.Exec(`ALTER TABLE path_snapshots ADD COLUMN previous_json TEXT`)
 	_, _ = s.db.Exec(`ALTER TABLE accounts ADD COLUMN profile_id INTEGER REFERENCES profiles(id)`)
 	_, _ = s.db.Exec(`ALTER TABLE profiles ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0`)
+	_, _ = s.db.Exec(`ALTER TABLE profiles ADD COLUMN use_ai_graph INTEGER NOT NULL DEFAULT 0`)
+	_, _ = s.db.Exec(`
+		CREATE TABLE IF NOT EXISTS skill_prerequisites (
+			profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+			before_custom_id INTEGER NOT NULL REFERENCES custom_skills(id) ON DELETE CASCADE,
+			after_custom_id INTEGER NOT NULL REFERENCES custom_skills(id) ON DELETE CASCADE,
+			PRIMARY KEY (profile_id, before_custom_id, after_custom_id)
+		)`)
 	ctx := context.Background()
 	if err := s.EnsureDemoAccount(ctx); err != nil {
 		return err
@@ -67,19 +75,21 @@ type Profile struct {
 	GoalText           string
 	DailyBudgetMinutes int
 	IsDemo             bool
+	UseAIGraph         bool
 }
 
 type DashboardState struct {
-	Profile          Profile
-	ProfileSkills    map[learning.SkillKey]learning.ProfileSkill
-	Requirements     []learning.Requirement
-	Additions        []learning.Requirement
-	Waivers          map[learning.SkillKey]struct{}
-	Completions      map[learning.SkillKey]struct{}
-	CustomNames      map[int64]string
-	SnapshotKeys     []learning.SkillKey
-	DiffBaselineKeys []learning.SkillKey
-	PendingProposal  *AdvisorProposal
+	Profile           Profile
+	ProfileSkills     map[learning.SkillKey]learning.ProfileSkill
+	Requirements      []learning.Requirement
+	Additions         []learning.Requirement
+	Waivers           map[learning.SkillKey]struct{}
+	Completions       map[learning.SkillKey]struct{}
+	CustomNames       map[int64]string
+	SnapshotKeys      []learning.SkillKey
+	DiffBaselineKeys  []learning.SkillKey
+	PendingProposal   *AdvisorProposal
+	CustomPrereqEdges []learning.Edge
 }
 
 type AdvisorProposal struct {
@@ -232,14 +242,15 @@ func (s *Store) ReplaceGoalRequirements(ctx context.Context, profileID int64, re
 
 func (s *Store) LoadDashboard(ctx context.Context, profileID int64) (*DashboardState, error) {
 	var p Profile
-	var isDemo int
+	var isDemo, useAIGraph int
 	err := s.db.QueryRowContext(ctx, `
-		SELECT id, display_name, goal_type, goal_text, daily_budget_minutes, is_demo FROM profiles WHERE id = ?`, profileID).
-		Scan(&p.ID, &p.DisplayName, &p.GoalType, &p.GoalText, &p.DailyBudgetMinutes, &isDemo)
+		SELECT id, display_name, goal_type, goal_text, daily_budget_minutes, is_demo, use_ai_graph FROM profiles WHERE id = ?`, profileID).
+		Scan(&p.ID, &p.DisplayName, &p.GoalType, &p.GoalText, &p.DailyBudgetMinutes, &isDemo, &useAIGraph)
 	if err != nil {
 		return nil, err
 	}
 	p.IsDemo = isDemo != 0
+	p.UseAIGraph = useAIGraph != 0
 
 	customNames, err := s.loadCustomNames(ctx, profileID)
 	if err != nil {
@@ -273,18 +284,26 @@ func (s *Store) LoadDashboard(ctx context.Context, profileID int64) (*DashboardS
 	if err != nil {
 		return nil, err
 	}
+	var customEdges []learning.Edge
+	if p.UseAIGraph {
+		customEdges, err = s.LoadSkillPrerequisites(ctx, profileID)
+		if err != nil {
+			return nil, err
+		}
+	}
 
 	return &DashboardState{
-		Profile:          p,
-		ProfileSkills:    profileSkills,
-		Requirements:     reqs,
-		Additions:        adds,
-		Waivers:          waivers,
-		Completions:      completions,
-		CustomNames:      customNames,
-		SnapshotKeys:     snapshot,
-		DiffBaselineKeys: baseline,
-		PendingProposal:  prop,
+		Profile:           p,
+		ProfileSkills:     profileSkills,
+		Requirements:      reqs,
+		Additions:         adds,
+		Waivers:           waivers,
+		Completions:       completions,
+		CustomNames:       customNames,
+		SnapshotKeys:      snapshot,
+		DiffBaselineKeys:  baseline,
+		PendingProposal:   prop,
+		CustomPrereqEdges: customEdges,
 	}, nil
 }
 

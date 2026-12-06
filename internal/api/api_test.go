@@ -239,6 +239,17 @@ func TestMetaGraphPicks(t *testing.T) {
 	if !strings.Contains(body, "graphSkills") {
 		t.Fatal("expected graphSkills in meta")
 	}
+	if strings.Contains(body, `"aiPoweredGraph":true`) {
+		t.Fatal("aiPoweredGraph should default false in tests")
+	}
+}
+
+func TestGraphSuggestForbiddenWhenFlagOff(t *testing.T) {
+	handler, _, _ := testAPI(t)
+	rr := postJSON(t, handler, 0, http.MethodPost, "/api/v1/graph/suggest", `{"goalType":"project","goalText":"Build an API"}`)
+	if rr.Code != http.StatusForbidden {
+		t.Fatalf("status %d %s", rr.Code, rr.Body.String())
+	}
 }
 
 func TestGapCustomRequirement(t *testing.T) {
