@@ -1,5 +1,36 @@
 # Work log
 
+Record the decisions that shaped your solution, and why you made them. Pick real choices you had to weigh, not every small step. Judges and reviewers read this alongside your code, demo and agent files.
+
+Keep it short: a few lines per field is enough. Don't put your name or other personal details in this file.
+
+## Linking decisions to your git history
+
+Every decision must be traceable in your commits.
+
+1. **Give each decision an ID:** `D1`, `D2`, `D3`, and so on, in the order you make them.
+2. **Log it when you make it.** Add the entry in the same commit as the first code that carries the decision out, or in an earlier commit. Don't write the log only at the end.
+3. **Tag every commit that carries the decision out** with a trailer on the last line of the commit message, for example:
+
+   ```
+   Expose JSON API and Angular monorepo
+
+   Decision: D7
+   ```
+
+   A commit that carries out more than one decision gets one trailer line per decision.
+
+Don't squash, rebase or force-push your history, because that removes the link between this log and your code.
+
+Before you submit, check your links:
+
+```bash
+git log --oneline -- .worklog/README.md
+git log -1 --format='%B' <hash> | rg '^Decision:'
+```
+
+`git log --grep="Decision: D4"` can also match `Decision: D14` (substring). Prefer inspecting commit bodies with the second command above.
+
 ## About your build
 
 | | |
@@ -93,7 +124,7 @@
 - **Choice:** Remove `html/template` UI; expose `/api/v1` JSON from `internal/api`; add `apps/web` Angular app (dev: separate processes + proxy; prod: reverse proxy or CORS).
 - **Why:** Clear separation of concerns; Go remains the scored stack (planner, persistence, advisor); API is demo- and client-friendly; UI velocity in Angular.
 - **Agent's role:** Extracted `internal/app` use-cases, ported handler tests to `internal/api`, scaffolded Angular with Gap section wired first.
-- **Commits:** (tag with `Decision: D7` when committing this work)
+- **Commits:** `bd54495`
 - **Looking back:** Angular 19 used where CLI 22 required a newer Node; upgrade Node to use latest Angular CLI when convenient.
 
 ### D8. Angular Material for SPA UI
@@ -105,7 +136,7 @@
 - **Choice:** Angular Material 19 (azure-blue prebuilt theme), standalone component imports, shared `DashboardService` for `/api/v1/dashboard`.
 - **Why:** Faster delivery of nav, cards, lists, forms, snackbars, and responsive sidenav for all hackathon capabilities in the SPA.
 - **Agent's role:** Shell refactor + six routed section components wired to existing JSON API.
-- **Commits:** (tag with `Decision: D8` when committing)
+- **Commits:** `628877b`
 - **Looking back:** **D13** replaced azure-blue prebuilt with custom `apps/web/src/theme.scss` + global workspace SCSS while keeping Material components. Initial bundle ~856kB (budget warning); lazy animations chunk unchanged.
 
 ### D9. Minimal email gate and quiz onboarding
@@ -117,8 +148,8 @@
 - **Choice:** Quiz-style `/welcome` (one question per screen, BetterMe-like interaction pattern using Material theme). `gbys.account` in localStorage holds profile fields + email. Backend `accounts` table + `POST /api/v1/auth/register` (409 on duplicate) and `POST /api/v1/auth/login` (404 if unknown). Route guards; log out clears localStorage. Shared demo SQLite profile unchanged per user.
 - **Why:** Clear first-run UX and illusion of accounts without session complexity; skills/gap/path still use single demo data.
 - **Agent's role:** `internal/store/accounts.go`, handlers, Angular welcome/login/guards, shell logout.
-- **Commits:** (tag with `Decision: D9` when committing)
-- **Looking back:** Login cannot restore profile fields from server—by design. `demo@demo.com` shortcut (`POST /api/v1/auth/demo`) on welcome/login; current graph skills editable via `PUT/DELETE /api/v1/profile/skills`.
+- **Commits:** `f7b3964`, `f815764`
+- **Looking back:** Login cannot restore profile fields from server—by design. `demo@demo.com` shortcut (`POST /api/v1/auth/demo`) on welcome/login; current graph skills editable via `PUT/DELETE /api/v1/profile/skills`. `f815764` added goal templates, profile skill edits, and gap/path UI polish (no separate `Decision:` trailer).
 
 ### D10. Honor accepted advisor path order
 
@@ -153,8 +184,8 @@
 - **Choice:** `LegalReorderMoves` enumerates prerequisite-safe moves. If none, pending proposal has no actions and bridge text *Your current order already respects the prerequisites.* Otherwise the model picks one listed move; server simulates, stores `title`, `before`, `after`, `pathKeys`; UI shows preview and hides Accept when empty. Accept checks `pathKeys` fingerprint and maps `OrderViolationError` to skill names; client unwraps JSON error bodies for 4xx.
 - **Why:** Advisor suggestions must be applicable before Accept; extends D6 (constrained agent) and D10 (honored order) without weakening D4 prerequisites.
 - **Agent's role:** `reorder_moves.go`, `advisor_finalize.go`, `service.go` / `http.go`, `AcceptAdvisor`, `api-client.service.ts`, advisor page.
-- **Commits:** `89ddbc7`
-- **Looking back:** Waive proposals still supported (e.g. static demo). One reorder per request in HTTP mode; illegal model output is dropped at finalize.
+- **Commits:** `89ddbc7`, `904f6a4`
+- **Looking back:** Waive proposals still supported (e.g. static demo). One reorder per request in HTTP mode; illegal model output is dropped at finalize. `904f6a4` treats prerequisite-OK results as ephemeral info only (no persist, dismiss via OK or leaving the route); that commit has no `Decision: D12` trailer—link is via this log only.
 
 ### D13. BeyondStack visual redesign and shell UX
 
@@ -193,6 +224,8 @@
 - **Looking back:** Extends D6; normal “Request advice” errors still snackbar-only—only simulate drives the full unavailable card. Could unify later.
 
 ## Anything else
+
+Decisions from D7 onward use “post-Dn iteration” in **When** because work continued after the official five-day hackathon window; the decisions and commit links are unchanged.
 
 Known limitation: single demo profile in the UI (schema supports more). Planner time estimates use fixed hours per level step, documented in `internal/learning/level.go`.
 
