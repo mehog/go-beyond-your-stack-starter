@@ -268,7 +268,7 @@ git log -1 --format='%B' <hash> | rg '^Decision:'
 - **Choice:** `AI_POWERED_GRAPH` env (default off) exposes `aiPoweredGraph` on meta. When on, welcome adds a skills step (LLM suggest chips + free-text level/years). `POST /graph/suggest` and `/graph/commit` persist `custom_skills`, `goal_requirements`, `skill_prerequisites`, and `profile_skills` claims; `profiles.use_ai_graph` selects `CustomPrereqs` in the planner. No verification of claimed levels. Demo account and flag-off path unchanged.
 - **Why:** Isolates dynamic graphs from the seeded Go HTTP demo; API keys stay server-side; failures do not apply partial graphs.
 - **Agent's role:** store migration, advisor graph client, planner `CustomPrereqs`, Angular welcome/profile/gap adjustments.
-- **Commits:** _(pending user commit)_
+- **Commits:** `350d601`
 - **Looking back:** Advisor reorders remain graph-id-only (AI paths use informational “order already respects prerequisites”). Could extend waive/reorder to custom keys later.
 
 ## Anything else
