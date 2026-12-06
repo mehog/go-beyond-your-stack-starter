@@ -170,7 +170,7 @@ func (s *Server) handleAdvisorRequest(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	_, err := s.App.Service.RequestAdvice(
+	payload, err := s.App.Service.RequestAdvice(
 		r.Context(),
 		s.App.ProfileID,
 		body.SimulateFailure,
@@ -180,7 +180,11 @@ func (s *Server) handleAdvisorRequest(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusServiceUnavailable, app.AdvisorErrMessage(err))
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"status": "advisor-ready"})
+	out := map[string]any{"status": "advisor-ready"}
+	if !app.ActionableProposal(payload) {
+		out["info"] = payload
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 type proposalBody struct {

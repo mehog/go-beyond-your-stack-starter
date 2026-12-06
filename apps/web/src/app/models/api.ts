@@ -63,6 +63,11 @@ export interface PendingProposal {
   pathKeys?: string[];
 }
 
+export interface AdvisorRequestResult {
+  status: string;
+  info?: PendingProposal;
+}
+
 export interface Dashboard {
   profile: Profile;
   profileSkills: SkillRow[];

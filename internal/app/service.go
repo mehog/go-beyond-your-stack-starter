@@ -147,6 +147,9 @@ func (s *Service) RequestAdvice(ctx context.Context, profileID int64, simulateFa
 		payload = s.finalizeAdvicePayload(st, res, keys, legal, raw)
 	}
 
+	if !ActionableProposal(payload) {
+		return payload, nil
+	}
 	raw, err := json.Marshal(payload)
 	if err != nil {
 		return advisor.ProposalPayload{}, err

@@ -68,6 +68,26 @@
   color: #6e3a24;
   font-size: 0.9375rem;
   line-height: 1.45;
+
+  &--info {
+    background: #eef4f0;
+    color: #2d4a3e;
+  }
+}
+
+.path-list-heading {
+  margin: 1rem 0 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: rgba(0, 0, 0, 0.6);
+}
+
+.path-list-single {
+  margin: 0;
+  padding-left: 1.25rem;
+  line-height: 1.45;
 }
 
 .advisor-notice-detail {

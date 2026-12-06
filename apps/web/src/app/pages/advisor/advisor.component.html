@@ -39,15 +39,43 @@
                 </div>
               </div>
             </section>
-          } @else if (d.pendingProposal && d.proposalId) {
+          } @else if (advisorInfo()) {
+            <section class="workspace-card">
+              <header class="workspace-card-head"><h2>Path review</h2></header>
+              <div class="workspace-card-body">
+                <p class="advisor-notice advisor-notice--info" role="status">
+                  {{ advisorInfo()!.bridge_notes }}
+                </p>
+                @if (advisorInfo()!.before?.length) {
+                  <h3 class="path-list-heading">Current order</h3>
+                  <ol class="path-list-single">
+                    @for (name of advisorInfo()!.before!; track $index) {
+                      <li>{{ name }}</li>
+                    }
+                  </ol>
+                }
+                <div class="actions">
+                  <button mat-flat-button color="primary" type="button" (click)="dismissInfo()">
+                    OK, understood
+                  </button>
+                </div>
+              </div>
+            </section>
+          } @else if (d.pendingProposal && d.proposalId && hasActionableProposal(d)) {
             <section class="workspace-card proposal-card">
               <div class="workspace-card-body">
                 <span class="tag tag--accent">Proposed change</span>
                 @if (d.pendingProposal.title) {
                   <h2 class="proposal-title">{{ d.pendingProposal.title }}</h2>
                 }
-                <p class="muted small">{{ d.pendingProposal.bridge_notes }}</p>
-                @if (d.pendingProposal.before?.length && d.pendingProposal.after?.length) {
+                @if (d.pendingProposal.bridge_notes) {
+                  <p class="muted small">{{ d.pendingProposal.bridge_notes }}</p>
+                }
+                @if (
+                  d.pendingProposal.before?.length &&
+                  d.pendingProposal.after?.length &&
+                  pathOrderChanged(d.pendingProposal)
+                ) {
                   <div class="path-preview">
                     <div class="path-preview-col">
                       <h3>Current order</h3>
@@ -71,14 +99,10 @@
                   <p class="small proposal-rationale">{{ p.rationale }}</p>
                 }
                 <div class="actions">
-                  @if (d.pendingProposal.proposals.length > 0) {
-                    <button mat-flat-button color="primary" type="button" (click)="accept(d.proposalId!)">
-                      Apply change
-                    </button>
-                  }
-                  <button mat-stroked-button type="button" (click)="reject(d.proposalId!)">
-                    {{ d.pendingProposal.proposals.length > 0 ? 'Dismiss' : 'Close' }}
+                  <button mat-flat-button color="primary" type="button" (click)="accept(d.proposalId!)">
+                    Apply change
                   </button>
+                  <button mat-stroked-button type="button" (click)="reject(d.proposalId!)">Dismiss</button>
                 </div>
               </div>
             </section>

@@ -3,6 +3,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom, Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import {
+  AdvisorRequestResult,
   ApiEnvelope,
   Dashboard,
   Meta,
@@ -112,14 +113,14 @@ export class ApiClient {
     ).then(() => undefined);
   }
 
-  requestAdvisor(simulateFailure = false): Promise<void> {
+  requestAdvisor(simulateFailure = false): Promise<AdvisorRequestResult> {
     return this.fromHttp(
-      this.http.post<ApiEnvelope<{ status: string }>>(
+      this.http.post<ApiEnvelope<AdvisorRequestResult>>(
         `${environment.apiBase}/advisor/request`,
         { simulateFailure },
         { withCredentials: true },
       ),
-    ).then(() => undefined);
+    );
   }
 
   acceptAdvisor(proposalId: number): Promise<void> {

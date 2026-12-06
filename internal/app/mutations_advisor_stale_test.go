@@ -100,4 +100,11 @@ func TestRequestAdviceNoLegalMovesPayload(t *testing.T) {
 	if payload.BridgeNotes != bridgeNoLegalMoves {
 		t.Fatalf("bridge %q", payload.BridgeNotes)
 	}
+	dash, err := svc.LoadProfileState(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dash.PendingProposal != nil {
+		t.Fatal("info-only advice must not create a pending proposal row")
+	}
 }

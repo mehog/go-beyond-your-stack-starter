@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -6,7 +6,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { ApiClient } from '../../core/api-client.service';
 import { DashboardService } from '../../core/dashboard.service';
 import { MetaService } from '../../core/meta.service';
-import { Dashboard } from '../../models/api';
+import { Dashboard, PendingProposal } from '../../models/api';
 import { PlanErrorComponent } from '../../shared/plan-error.component';
 
 @Component({
@@ -16,29 +16,26 @@ import { PlanErrorComponent } from '../../shared/plan-error.component';
   templateUrl: './advisor.component.html',
   styleUrl: './advisor.component.scss',
 })
-export class AdvisorComponent implements OnInit {
+export class AdvisorComponent implements OnInit, OnDestroy {
   private readonly api = inject(ApiClient);
   private readonly snackBar = inject(MatSnackBar);
 
   readonly requesting = signal(false);
   readonly advisoryUnavailable = signal(false);
   readonly failureMessage = signal<string | null>(null);
+  readonly advisorInfo = signal<PendingProposal | null>(null);
 
   constructor(
     readonly dashboard: DashboardService,
     readonly meta: MetaService,
   ) {}
 
-  skillName(graphId?: number): string {
-    if (!graphId) {
-      return '';
-    }
-    const sk = this.meta.meta()?.graphSkills?.find((s) => s.id === graphId);
-    return sk?.name ?? `skill ${graphId}`;
+  ngOnInit(): void {
+    void this.dashboard.refresh().then((d) => this.clearLegacyEmptyPending(d));
   }
 
-  ngOnInit(): void {
-    void this.dashboard.refresh();
+  ngOnDestroy(): void {
+    this.advisorInfo.set(null);
   }
 
   experienceSummary(d: Dashboard): string {
@@ -46,11 +43,27 @@ export class AdvisorComponent implements OnInit {
     return names.length ? names.join(', ') : 'No skills entered';
   }
 
+  hasActionableProposal(d: Dashboard): boolean {
+    return (d.pendingProposal?.proposals?.length ?? 0) > 0;
+  }
+
+  pathOrderChanged(p: PendingProposal): boolean {
+    const before = p.before ?? [];
+    const after = p.after ?? [];
+    if (before.length !== after.length) {
+      return true;
+    }
+    return before.some((name, i) => name !== after[i]);
+  }
+
   request(): void {
     this.beginRequest();
     this.api
       .requestAdvisor(false)
-      .then(() => this.dashboard.refresh())
+      .then((res) => {
+        this.advisorInfo.set(res.info ?? null);
+        return this.dashboard.refresh();
+      })
       .then(() => this.snackBar.open('Advisor proposal ready', 'OK', { duration: 3000 }))
       .catch((e: Error) => this.snackBar.open(e.message, 'Dismiss', { duration: 6000 }))
       .finally(() => this.requesting.set(false));
@@ -72,6 +85,20 @@ export class AdvisorComponent implements OnInit {
     this.requesting.set(true);
     this.advisoryUnavailable.set(false);
     this.failureMessage.set(null);
+  }
+
+  dismissInfo(): void {
+    this.advisorInfo.set(null);
+  }
+
+  private clearLegacyEmptyPending(d: Dashboard | null): void {
+    if (!d?.proposalId || !d.pendingProposal) {
+      return;
+    }
+    if (d.pendingProposal.proposals.length > 0) {
+      return;
+    }
+    void this.api.rejectAdvisor(d.proposalId).then(() => this.dashboard.refresh());
   }
 
   accept(proposalId: number): void {

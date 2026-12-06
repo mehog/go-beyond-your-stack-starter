@@ -12,6 +12,11 @@ import (
 const bridgeNoLegalMoves = "Your current order already respects the prerequisites."
 const errPathStale = "Your learning path changed. Request fresh advice."
 
+// ActionableProposal is true when the user can accept at least one proposed change.
+func ActionableProposal(payload advisor.ProposalPayload) bool {
+	return len(payload.Proposals) > 0
+}
+
 func (s *Service) legalReordersForPath(keys []learning.SkillKey) []learning.ReorderMove {
 	return learning.LegalReorderMoves(s.Prereqs, keys)
 }
