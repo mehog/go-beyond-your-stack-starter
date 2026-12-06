@@ -21,9 +21,9 @@ func graphIDsFromRequirements(reqs []learning.Requirement) []int64 {
 
 func TestApplyGoalTemplate_swapsRequirements(t *testing.T) {
 	ctx := context.Background()
-	apiApp := testAdvisorAPI(t)
+	apiApp, profileID := testAdvisorAPI(t)
 
-	stBefore, err := apiApp.Service.LoadProfileState(ctx, apiApp.ProfileID)
+	stBefore, err := apiApp.Service.LoadProfileState(ctx, profileID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +31,7 @@ func TestApplyGoalTemplate_swapsRequirements(t *testing.T) {
 		t.Fatalf("expected project seed, got %v", graphIDsFromRequirements(stBefore.Requirements))
 	}
 
-	if err := apiApp.UpdateProfile(ctx, ProfileUpdate{
+	if err := apiApp.UpdateProfile(ctx, profileID, ProfileUpdate{
 		DisplayName:        "Role User",
 		GoalType:           "role",
 		GoalText:           "Staff backend engineer",
@@ -40,7 +40,7 @@ func TestApplyGoalTemplate_swapsRequirements(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	st, err := apiApp.Service.LoadProfileState(ctx, apiApp.ProfileID)
+	st, err := apiApp.Service.LoadProfileState(ctx, profileID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestApplyGoalTemplate_swapsRequirements(t *testing.T) {
 		t.Fatal("role template should include microservices")
 	}
 
-	_, res, err := apiApp.Service.PlanForProfile(ctx, apiApp.ProfileID)
+	_, res, err := apiApp.Service.PlanForProfile(ctx, profileID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,8 +64,8 @@ func TestApplyGoalTemplate_swapsRequirements(t *testing.T) {
 
 func TestApplyGoalTemplate_newStack(t *testing.T) {
 	ctx := context.Background()
-	apiApp := testAdvisorAPI(t)
-	if err := apiApp.UpdateProfile(ctx, ProfileUpdate{
+	apiApp, profileID := testAdvisorAPI(t)
+	if err := apiApp.UpdateProfile(ctx, profileID, ProfileUpdate{
 		DisplayName:        "Stretch",
 		GoalType:           "new_stack",
 		GoalText:           "Learn GraphQL",
@@ -75,7 +75,7 @@ func TestApplyGoalTemplate_newStack(t *testing.T) {
 		t.Fatal(err)
 	}
 	want, _ := learning.GoalTemplateGraphIDs("new_stack")
-	st, err := apiApp.Service.LoadProfileState(ctx, apiApp.ProfileID)
+	st, err := apiApp.Service.LoadProfileState(ctx, profileID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestApplyGoalTemplate_newStack(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %v want %v", got, want)
 	}
-	_, res, err := apiApp.Service.PlanForProfile(ctx, apiApp.ProfileID)
+	_, res, err := apiApp.Service.PlanForProfile(ctx, profileID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,14 +94,14 @@ func TestApplyGoalTemplate_newStack(t *testing.T) {
 
 func TestApplyGoalTemplate_false_leavesRequirements(t *testing.T) {
 	ctx := context.Background()
-	apiApp := testAdvisorAPI(t)
-	stBefore, err := apiApp.Service.LoadProfileState(ctx, apiApp.ProfileID)
+	apiApp, profileID := testAdvisorAPI(t)
+	stBefore, err := apiApp.Service.LoadProfileState(ctx, profileID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	before := graphIDsFromRequirements(stBefore.Requirements)
 
-	if err := apiApp.UpdateProfile(ctx, ProfileUpdate{
+	if err := apiApp.UpdateProfile(ctx, profileID, ProfileUpdate{
 		DisplayName:        "Label only",
 		GoalType:           "new_stack",
 		GoalText:           "Would swap if applied",
@@ -110,7 +110,7 @@ func TestApplyGoalTemplate_false_leavesRequirements(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	st, err := apiApp.Service.LoadProfileState(ctx, apiApp.ProfileID)
+	st, err := apiApp.Service.LoadProfileState(ctx, profileID)
 	if err != nil {
 		t.Fatal(err)
 	}

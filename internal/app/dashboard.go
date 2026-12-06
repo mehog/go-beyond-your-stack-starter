@@ -17,6 +17,7 @@ type ProfileDTO struct {
 	GoalType           string `json:"goalType"`
 	GoalText           string `json:"goalText"`
 	DailyBudgetMinutes int    `json:"dailyBudgetMinutes"`
+	IsDemo             bool   `json:"isDemo"`
 }
 
 type SkillRowDTO struct {
@@ -65,7 +66,6 @@ type DashboardDTO struct {
 	PlanError           string                   `json:"planError,omitempty"`
 	PendingProposal     *advisor.ProposalPayload `json:"pendingProposal,omitempty"`
 	ProposalID          int64                    `json:"proposalId,omitempty"`
-	DemoResetEnabled    bool                     `json:"demoResetEnabled"`
 }
 
 func (a *API) LoadDashboard(ctx context.Context, profileID int64) (DashboardDTO, error) {
@@ -74,8 +74,8 @@ func (a *API) LoadDashboard(ctx context.Context, profileID int64) (DashboardDTO,
 		return DashboardDTO{}, err
 	}
 	out := DashboardDTO{
-		Profile:          profileFromStore(st.Profile),
-		DemoResetEnabled: a.DemoResetEnabled,
+		Profile:       profileFromStore(st.Profile),
+		ProfileSkills: make([]SkillRowDTO, 0),
 	}
 	keys := make([]learning.SkillKey, 0, len(st.ProfileSkills))
 	for key := range st.ProfileSkills {
@@ -184,6 +184,7 @@ func profileFromStore(p store.Profile) ProfileDTO {
 		GoalType:           p.GoalType,
 		GoalText:           p.GoalText,
 		DailyBudgetMinutes: p.DailyBudgetMinutes,
+		IsDemo:             p.IsDemo,
 	}
 }
 

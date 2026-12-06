@@ -44,8 +44,7 @@ func main() {
 	}
 	defer st.Close()
 
-	profileID, err := st.EnsureDemoProfile(ctx)
-	if err != nil {
+	if _, err := st.EnsureDemoProfile(ctx); err != nil {
 		log.Fatal(err)
 	}
 
@@ -62,7 +61,6 @@ func main() {
 				Prereqs:  pg,
 				Advisor:  advisorImpl,
 			},
-			ProfileID:             profileID,
 			DemoResetEnabled:      app.DemoResetEnabled(),
 			AdvisorSimulateV1Base: "http://" + listenHost + ":" + listenPort + "/v1",
 		},

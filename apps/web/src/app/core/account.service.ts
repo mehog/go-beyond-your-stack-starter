@@ -1,14 +1,10 @@
 import { Injectable, computed, signal } from '@angular/core';
-import { Profile } from '../models/api';
 
 const STORAGE_KEY = 'gbys.account';
 
 export interface LocalAccount {
   email: string;
-  displayName?: string;
-  goalType?: string;
-  goalText?: string;
-  dailyBudgetMinutes?: number;
+  profileId: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -17,8 +13,13 @@ export class AccountService {
 
   readonly account = computed(() => this.stored());
 
+  profileId(): number | null {
+    const id = this.stored()?.profileId;
+    return id && id > 0 ? id : null;
+  }
+
   isLoggedIn(): boolean {
-    return !!this.stored()?.email;
+    return this.profileId() !== null && !!this.stored()?.email;
   }
 
   save(account: LocalAccount): void {
@@ -26,34 +27,9 @@ export class AccountService {
     this.stored.set(account);
   }
 
-  update(partial: Partial<LocalAccount>): void {
-    const current = this.read();
-    if (!current) {
-      return;
-    }
-    this.save({ ...current, ...partial });
-  }
-
   clear(): void {
     localStorage.removeItem(STORAGE_KEY);
     this.stored.set(null);
-  }
-
-  mergeProfile(dashboardProfile: Profile): Profile {
-    const a = this.stored();
-    if (!a) {
-      return dashboardProfile;
-    }
-    return {
-      ...dashboardProfile,
-      displayName: a.displayName?.trim() ? a.displayName : dashboardProfile.displayName,
-      goalType: a.goalType?.trim() ? a.goalType : dashboardProfile.goalType,
-      goalText: a.goalText?.trim() ? a.goalText : dashboardProfile.goalText,
-      dailyBudgetMinutes:
-        a.dailyBudgetMinutes && a.dailyBudgetMinutes > 0
-          ? a.dailyBudgetMinutes
-          : dashboardProfile.dailyBudgetMinutes,
-    };
   }
 
   private read(): LocalAccount | null {
@@ -66,7 +42,7 @@ export class AccountService {
         return null;
       }
       const parsed = JSON.parse(raw) as LocalAccount;
-      if (!parsed?.email) {
+      if (!parsed?.email || !parsed.profileId || parsed.profileId <= 0) {
         return null;
       }
       return parsed;

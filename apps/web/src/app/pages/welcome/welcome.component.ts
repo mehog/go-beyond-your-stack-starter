@@ -12,7 +12,6 @@ import {
   DEMO_CANONICAL_GOAL_TYPE,
   FIXED_TEMPLATE_HINT,
   ONBOARDING_PROJECT_ONLY_HINT,
-  demoAccountLocalProfile,
 } from '../../core/demo-goal';
 import { MetaService } from '../../core/meta.service';
 import { ProfileUpdate } from '../../models/api';
@@ -173,9 +172,7 @@ export class WelcomeComponent implements OnInit {
     this.api
       .authDemo()
       .then((res) => {
-        this.account.save(
-          demoAccountLocalProfile(res.email, this.meta.meta()?.goalTypes),
-        );
+        this.account.save({ email: res.email, profileId: res.profileId });
         return this.router.navigate(['/']);
       })
       .catch((e: Error) => this.registerError.set(e.message || 'Demo login failed'))
@@ -198,11 +195,11 @@ export class WelcomeComponent implements OnInit {
     };
     this.api
       .authRegister(email)
-      .then(() => this.api.updateProfile(profile))
-      .then(() => {
-        this.account.save({ email, ...profile });
-        return this.router.navigate(['/']);
+      .then((res) => {
+        this.account.save({ email: res.email, profileId: res.profileId });
+        return this.api.updateProfile(profile);
       })
+      .then(() => this.router.navigate(['/']))
       .catch((e: Error & { httpStatus?: number }) => {
         if (e.httpStatus === 409) {
           this.registerError.set(

@@ -62,7 +62,11 @@ func (s *Server) handleMeta(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
-	d, err := s.App.LoadDashboard(r.Context(), s.App.ProfileID)
+	profileID, ok := s.requireProfileID(w, r)
+	if !ok {
+		return
+	}
+	d, err := s.App.LoadDashboard(r.Context(), profileID)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return

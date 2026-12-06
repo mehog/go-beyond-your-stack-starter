@@ -143,27 +143,27 @@ export class ApiClient {
     ).then(() => undefined);
   }
 
-  demoReset(): Promise<void> {
+  demoReset(): Promise<{ profileId: number }> {
     return this.fromHttp(
-      this.http.post<ApiEnvelope<{ status: string }>>(
+      this.http.post<ApiEnvelope<{ status: string; profileId: number }>>(
         `${environment.apiBase}/demo/reset`,
         {},
         { withCredentials: true },
       ),
-    ).then(() => undefined);
+    );
   }
 
-  async authRegister(email: string): Promise<{ email: string }> {
+  async authRegister(email: string): Promise<{ email: string; profileId: number }> {
     return this.authRequest(`${environment.apiBase}/auth/register`, email);
   }
 
-  async authLogin(email: string): Promise<{ email: string }> {
+  async authLogin(email: string): Promise<{ email: string; profileId: number }> {
     return this.authRequest(`${environment.apiBase}/auth/login`, email);
   }
 
-  async authDemo(): Promise<{ email: string }> {
+  async authDemo(): Promise<{ email: string; profileId: number }> {
     return this.fromHttp(
-      this.http.post<ApiEnvelope<{ email: string }>>(
+      this.http.post<ApiEnvelope<{ email: string; profileId: number }>>(
         `${environment.apiBase}/auth/demo`,
         {},
         { withCredentials: true },
@@ -190,10 +190,17 @@ export class ApiClient {
     ).then(() => undefined);
   }
 
-  private async authRequest(url: string, email: string): Promise<{ email: string }> {
+  private async authRequest(
+    url: string,
+    email: string,
+  ): Promise<{ email: string; profileId: number }> {
     try {
       const res = await firstValueFrom(
-        this.http.post<ApiEnvelope<{ email: string }>>(url, { email }, { withCredentials: true }),
+        this.http.post<ApiEnvelope<{ email: string; profileId: number }>>(
+          url,
+          { email },
+          { withCredentials: true },
+        ),
       );
       return this.unwrapEnvelope(res);
     } catch (e) {

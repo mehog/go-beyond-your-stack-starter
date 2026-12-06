@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -17,10 +18,9 @@ import (
 )
 
 func TestDashboardJSON(t *testing.T) {
-	handler, _ := testAPI(t)
-	rr := httptest.NewRequest(http.MethodGet, "/api/v1/dashboard", nil)
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, rr)
+	handler, _, demoID := testAPI(t)
+	rr := getWithProfile(t, handler, demoID, "/api/v1/dashboard")
+	rec := rr
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d %s", rec.Code, rec.Body.String())
 	}
@@ -35,11 +35,10 @@ func TestDashboardJSON(t *testing.T) {
 }
 
 func TestDashboardPlanErrorWithInvalidWaiver(t *testing.T) {
-	handler, apiApp := testAPI(t)
-	seedInvalidAPIWaiver(t, apiApp)
-	rr := httptest.NewRequest(http.MethodGet, "/api/v1/dashboard", nil)
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, rr)
+	handler, apiApp, demoID := testAPI(t)
+	seedInvalidAPIWaiver(t, apiApp, demoID)
+	rr := getWithProfile(t, handler, demoID, "/api/v1/dashboard")
+	rec := rr
 	var env envelope
 	_ = json.Unmarshal(rec.Body.Bytes(), &env)
 	raw, _ := json.Marshal(env.Data)
@@ -52,12 +51,12 @@ func TestDashboardPlanErrorWithInvalidWaiver(t *testing.T) {
 }
 
 func TestGapWaiveAPIRejected(t *testing.T) {
-	handler, apiApp := testAPI(t)
-	rr := postJSON(t, handler, http.MethodPost, "/api/v1/gap/waivers", `{"graphSkillId":221}`)
+	handler, apiApp, demoID := testAPI(t)
+	rr := postJSON(t, handler, demoID, http.MethodPost, "/api/v1/gap/waivers", `{"graphSkillId":221}`)
 	if rr.Code != http.StatusBadRequest {
 		t.Fatalf("status %d %s", rr.Code, rr.Body.String())
 	}
-	st, err := apiApp.Service.Store.LoadDashboard(context.Background(), apiApp.ProfileID)
+	st, err := apiApp.Service.Store.LoadDashboard(context.Background(), demoID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,19 +66,19 @@ func TestGapWaiveAPIRejected(t *testing.T) {
 }
 
 func TestAdvisorRequestSimulateFailure503(t *testing.T) {
-	apiApp := testAPIApp(t)
+	apiApp, demoID := testAPIApp(t)
 	srv := httptest.NewServer(mountHandler(apiApp))
 	t.Cleanup(srv.Close)
 	apiApp.AdvisorSimulateV1Base = srv.URL + "/v1"
 
-	rr := postJSONAt(t, srv.URL, http.MethodPost, "/api/v1/advisor/request", `{"simulateFailure":true}`)
+	rr := postJSONAt(t, srv.URL, demoID, http.MethodPost, "/api/v1/advisor/request", `{"simulateFailure":true}`)
 	if rr.StatusCode != http.StatusServiceUnavailable {
 		t.Fatalf("simulate status %d %s", rr.StatusCode, rr.Body)
 	}
 	if !strings.Contains(rr.Body, "unchanged") {
 		t.Fatalf("expected path unchanged message %s", rr.Body)
 	}
-	st, err := apiApp.Service.Store.LoadDashboard(context.Background(), apiApp.ProfileID)
+	st, err := apiApp.Service.Store.LoadDashboard(context.Background(), demoID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,29 +88,29 @@ func TestAdvisorRequestSimulateFailure503(t *testing.T) {
 }
 
 func TestAdvisorRequestSuccess(t *testing.T) {
-	handler, apiApp := testAPI(t)
+	handler, apiApp, demoID := testAPI(t)
 	apiApp.AdvisorSimulateV1Base = "http://127.0.0.1:0/v1"
-	rr := postJSON(t, handler, http.MethodPost, "/api/v1/advisor/request", `{}`)
+	rr := postJSON(t, handler, demoID, http.MethodPost, "/api/v1/advisor/request", `{}`)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status %d %s", rr.Code, rr.Body.String())
 	}
 }
 
 func TestGapWaiveDockerAccepted(t *testing.T) {
-	handler, _ := testAPI(t)
-	rr := postJSON(t, handler, http.MethodPost, "/api/v1/gap/waivers", `{"graphSkillId":13}`)
+	handler, _, demoID := testAPI(t)
+	rr := postJSON(t, handler, demoID, http.MethodPost, "/api/v1/gap/waivers", `{"graphSkillId":13}`)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status %d", rr.Code)
 	}
 }
 
 func TestProfileUpdate(t *testing.T) {
-	handler, apiApp := testAPI(t)
-	rr := postJSON(t, handler, http.MethodPut, "/api/v1/profile", `{"displayName":"Updated Name","goalType":"project","goalText":"Ship it","dailyBudgetMinutes":25}`)
+	handler, apiApp, demoID := testAPI(t)
+	rr := postJSON(t, handler, demoID, http.MethodPut, "/api/v1/profile", `{"displayName":"Updated Name","goalType":"project","goalText":"Ship it","dailyBudgetMinutes":25}`)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status %d %s", rr.Code, rr.Body.String())
 	}
-	st, err := apiApp.Service.Store.LoadDashboard(context.Background(), apiApp.ProfileID)
+	st, err := apiApp.Service.Store.LoadDashboard(context.Background(), demoID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,15 +120,22 @@ func TestProfileUpdate(t *testing.T) {
 }
 
 func TestDemoReset(t *testing.T) {
-	apiApp := testAPIApp(t)
+	apiApp, demoID := testAPIApp(t)
 	apiApp.DemoResetEnabled = true
 	handler := mountHandler(apiApp)
-	_ = apiApp.Service.Store.WaiveGraphSkill(context.Background(), apiApp.ProfileID, 13)
-	rr := postJSON(t, handler, http.MethodPost, "/api/v1/demo/reset", `{}`)
+	_ = apiApp.Service.Store.WaiveGraphSkill(context.Background(), demoID, 13)
+	rr := postJSON(t, handler, demoID, http.MethodPost, "/api/v1/demo/reset", `{}`)
 	if rr.Code != http.StatusOK {
-		t.Fatalf("status %d", rr.Code)
+		t.Fatalf("status %d %s", rr.Code, rr.Body.String())
 	}
-	st, err := apiApp.Service.Store.LoadDashboard(context.Background(), apiApp.ProfileID)
+	var env envelope
+	if err := json.Unmarshal(rr.Body.Bytes(), &env); err != nil {
+		t.Fatal(err)
+	}
+	m, _ := env.Data.(map[string]any)
+	newIDf, _ := m["profileId"].(float64)
+	newID := int64(newIDf)
+	st, err := apiApp.Service.Store.LoadDashboard(context.Background(), newID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,28 +145,28 @@ func TestDemoReset(t *testing.T) {
 }
 
 func TestAuthRegisterLogin(t *testing.T) {
-	handler, _ := testAPI(t)
-	rr := postJSON(t, handler, http.MethodPost, "/api/v1/auth/register", `{"email":"learner@example.com"}`)
+	handler, _, _ := testAPI(t)
+	rr := postJSON(t, handler, 0, http.MethodPost, "/api/v1/auth/register", `{"email":"learner@example.com"}`)
 	if rr.Code != http.StatusCreated {
 		t.Fatalf("register status %d %s", rr.Code, rr.Body.String())
 	}
-	rr = postJSON(t, handler, http.MethodPost, "/api/v1/auth/register", `{"email":"learner@example.com"}`)
+	rr = postJSON(t, handler, 0, http.MethodPost, "/api/v1/auth/register", `{"email":"learner@example.com"}`)
 	if rr.Code != http.StatusConflict {
 		t.Fatalf("duplicate register status %d %s", rr.Code, rr.Body.String())
 	}
-	rr = postJSON(t, handler, http.MethodPost, "/api/v1/auth/login", `{"email":"unknown@example.com"}`)
+	rr = postJSON(t, handler, 0, http.MethodPost, "/api/v1/auth/login", `{"email":"unknown@example.com"}`)
 	if rr.Code != http.StatusNotFound {
 		t.Fatalf("login unknown status %d %s", rr.Code, rr.Body.String())
 	}
-	rr = postJSON(t, handler, http.MethodPost, "/api/v1/auth/login", `{"email":"learner@example.com"}`)
+	rr = postJSON(t, handler, 0, http.MethodPost, "/api/v1/auth/login", `{"email":"learner@example.com"}`)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("login ok status %d %s", rr.Code, rr.Body.String())
 	}
 }
 
 func TestAuthDemo(t *testing.T) {
-	handler, _ := testAPI(t)
-	rr := postJSON(t, handler, http.MethodPost, "/api/v1/auth/demo", `{}`)
+	handler, _, _ := testAPI(t)
+	rr := postJSON(t, handler, 0, http.MethodPost, "/api/v1/auth/demo", `{}`)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("demo login status %d %s", rr.Code, rr.Body.String())
 	}
@@ -169,26 +175,58 @@ func TestAuthDemo(t *testing.T) {
 	}
 }
 
-func TestAuthRegisterClearedOnDemoReset(t *testing.T) {
-	apiApp := testAPIApp(t)
+func TestDemoResetForbiddenForNonDemoProfile(t *testing.T) {
+	apiApp, demoID := testAPIApp(t)
 	apiApp.DemoResetEnabled = true
 	handler := mountHandler(apiApp)
-	rr := postJSON(t, handler, http.MethodPost, "/api/v1/auth/register", `{"email":"reset-me@example.com"}`)
+	rr := postJSON(t, handler, 0, http.MethodPost, "/api/v1/auth/register", `{"email":"not-demo@example.com"}`)
 	if rr.Code != http.StatusCreated {
 		t.Fatalf("register %d", rr.Code)
 	}
-	rr = postJSON(t, handler, http.MethodPost, "/api/v1/demo/reset", `{}`)
-	if rr.Code != http.StatusOK {
-		t.Fatalf("reset %d", rr.Code)
+	var env envelope
+	if err := json.Unmarshal(rr.Body.Bytes(), &env); err != nil {
+		t.Fatal(err)
 	}
-	rr = postJSON(t, handler, http.MethodPost, "/api/v1/auth/register", `{"email":"reset-me@example.com"}`)
+	m, _ := env.Data.(map[string]any)
+	userPID := int64(m["profileId"].(float64))
+	rr = postJSON(t, handler, userPID, http.MethodPost, "/api/v1/demo/reset", `{}`)
+	if rr.Code != http.StatusForbidden {
+		t.Fatalf("non-demo reset status %d %s", rr.Code, rr.Body.String())
+	}
+	_ = demoID
+}
+
+func TestDashboardIncludesProfileIsDemo(t *testing.T) {
+	handler, _, demoID := testAPI(t)
+	rec := getWithProfile(t, handler, demoID, "/api/v1/dashboard")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d", rec.Code)
+	}
+	if !strings.Contains(rec.Body.String(), `"isDemo":true`) {
+		t.Fatalf("expected isDemo true in %s", rec.Body.String())
+	}
+}
+
+func TestAuthRegisterClearedOnDemoReset(t *testing.T) {
+	apiApp, demoID := testAPIApp(t)
+	apiApp.DemoResetEnabled = true
+	handler := mountHandler(apiApp)
+	rr := postJSON(t, handler, 0, http.MethodPost, "/api/v1/auth/register", `{"email":"reset-me@example.com"}`)
+	if rr.Code != http.StatusCreated {
+		t.Fatalf("register %d", rr.Code)
+	}
+	rr = postJSON(t, handler, demoID, http.MethodPost, "/api/v1/demo/reset", `{}`)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("reset %d %s", rr.Code, rr.Body.String())
+	}
+	rr = postJSON(t, handler, 0, http.MethodPost, "/api/v1/auth/register", `{"email":"reset-me@example.com"}`)
 	if rr.Code != http.StatusCreated {
 		t.Fatalf("re-register after reset status %d %s", rr.Code, rr.Body.String())
 	}
 }
 
 func TestMetaGraphPicks(t *testing.T) {
-	handler, _ := testAPI(t)
+	handler, _, _ := testAPI(t)
 	rr := httptest.NewRequest(http.MethodGet, "/api/v1/meta", nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, rr)
@@ -204,39 +242,34 @@ func TestMetaGraphPicks(t *testing.T) {
 }
 
 func TestGapCustomRequirement(t *testing.T) {
-	handler, apiApp := testAPI(t)
-	rr := postJSON(t, handler, http.MethodPost, "/api/v1/gap/requirements", `{"customSkillName":"Internal CMS"}`)
+	handler, _, demoID := testAPI(t)
+	rr := postJSON(t, handler, demoID, http.MethodPost, "/api/v1/gap/requirements", `{"customSkillName":"Internal CMS"}`)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status %d %s", rr.Code, rr.Body.String())
 	}
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/dashboard", nil)
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, req)
+	rec := getWithProfile(t, handler, demoID, "/api/v1/dashboard")
 	body := rec.Body.String()
 	if !strings.Contains(body, "Internal CMS") {
 		t.Fatalf("expected custom skill in dashboard %s", body)
 	}
-	_ = apiApp
 }
 
 func TestDashboardGapAPISkipLocked(t *testing.T) {
-	handler, _ := testAPI(t)
-	rr := httptest.NewRequest(http.MethodGet, "/api/v1/dashboard", nil)
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, rr)
+	handler, _, demoID := testAPI(t)
+	rec := getWithProfile(t, handler, demoID, "/api/v1/dashboard")
 	body := rec.Body.String()
 	if !strings.Contains(body, `"canSkip":false`) || !strings.Contains(body, "Required by REST API") {
 		t.Fatalf("expected API skip lock in gap, got %s", body)
 	}
 }
 
-func testAPI(t *testing.T) (http.Handler, *app.API) {
+func testAPI(t *testing.T) (http.Handler, *app.API, int64) {
 	t.Helper()
-	apiApp := testAPIApp(t)
-	return mountHandler(apiApp), apiApp
+	apiApp, demoID := testAPIApp(t)
+	return mountHandler(apiApp), apiApp, demoID
 }
 
-func testAPIApp(t *testing.T) *app.API {
+func testAPIApp(t *testing.T) (*app.API, int64) {
 	t.Helper()
 	tax, err := learning.LoadTaxonomy()
 	if err != nil {
@@ -264,8 +297,22 @@ func testAPIApp(t *testing.T) *app.API {
 	}
 	return &app.API{
 		Service:          svc,
-		ProfileID:        id,
 		DemoResetEnabled: true,
+	}, id
+}
+
+func getWithProfile(t *testing.T, handler http.Handler, profileID int64, path string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, path, nil)
+	setProfileIDHeader(req, profileID)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	return rec
+}
+
+func setProfileIDHeader(req *http.Request, profileID int64) {
+	if profileID > 0 {
+		req.Header.Set(profileIDHeader, strconv.FormatInt(profileID, 10))
 	}
 }
 
@@ -304,13 +351,14 @@ func sessionAndCSRF(t *testing.T, handler http.Handler) (cookie string, token st
 	return cookie, token
 }
 
-func postJSON(t *testing.T, handler http.Handler, method, path, body string) *httptest.ResponseRecorder {
+func postJSON(t *testing.T, handler http.Handler, profileID int64, method, path, body string) *httptest.ResponseRecorder {
 	t.Helper()
 	cookie, token := sessionAndCSRF(t, handler)
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set(csrfHeader, token)
 	req.Header.Set("Cookie", cookie)
+	setProfileIDHeader(req, profileID)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	return rec
@@ -321,7 +369,7 @@ type httpResponse struct {
 	Body       string
 }
 
-func postJSONAt(t *testing.T, baseURL, method, path, body string) httpResponse {
+func postJSONAt(t *testing.T, baseURL string, profileID int64, method, path, body string) httpResponse {
 	t.Helper()
 	cookie, token := sessionAt(t, baseURL)
 	req, err := http.NewRequest(method, baseURL+path, strings.NewReader(body))
@@ -331,6 +379,7 @@ func postJSONAt(t *testing.T, baseURL, method, path, body string) httpResponse {
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set(csrfHeader, token)
 	req.Header.Set("Cookie", cookie)
+	setProfileIDHeader(req, profileID)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -371,9 +420,9 @@ func sessionAt(t *testing.T, baseURL string) (cookie string, token string) {
 	return cookie, token
 }
 
-func seedInvalidAPIWaiver(t *testing.T, apiApp *app.API) {
+func seedInvalidAPIWaiver(t *testing.T, apiApp *app.API, profileID int64) {
 	t.Helper()
-	if err := apiApp.Service.Store.WaiveGraphSkill(context.Background(), apiApp.ProfileID, 221); err != nil {
+	if err := apiApp.Service.Store.WaiveGraphSkill(context.Background(), profileID, 221); err != nil {
 		t.Fatal(err)
 	}
 }

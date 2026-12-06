@@ -8,6 +8,9 @@
         <div>
           <h1>Skill profile</h1>
           <p class="sub">Set your goal and record the experience you bring.</p>
+          @if (d.profile.isDemo) {
+            <span class="tag tag--accent profile-demo-tag">Demo profile</span>
+          }
         </div>
         <a mat-stroked-button routerLink="/gap">Review gaps</a>
       </div>

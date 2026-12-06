@@ -12,9 +12,9 @@ import (
 )
 
 func TestAcceptAdvisorRejectsStalePathKeys(t *testing.T) {
-	apiApp := testAdvisorAPI(t)
+	apiApp, profileID := testAdvisorAPI(t)
 	ctx := context.Background()
-	_, res, err := apiApp.Service.PlanForProfile(ctx, apiApp.ProfileID)
+	_, res, err := apiApp.Service.PlanForProfile(ctx, profileID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,11 +41,11 @@ func TestAcceptAdvisorRejectsStalePathKeys(t *testing.T) {
 		},
 		PathKeys: stale,
 	})
-	propID, err := apiApp.Service.Store.SaveProposal(ctx, apiApp.ProfileID, payload)
+	propID, err := apiApp.Service.Store.SaveProposal(ctx, profileID, payload)
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = apiApp.AcceptAdvisor(ctx, propID)
+	err = apiApp.AcceptAdvisor(ctx, profileID, propID)
 	if err == nil {
 		t.Fatal("expected stale path error")
 	}

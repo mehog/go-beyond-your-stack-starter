@@ -1,4 +1,3 @@
-import { LocalAccount } from './account.service';
 import { Meta } from '../models/api';
 
 export const DEMO_ACCOUNT_EMAIL = 'demo@demo.com';
@@ -21,20 +20,6 @@ export function canonicalProjectGoalText(
   const fromMeta = goalTypes?.find((g) => g.value === DEMO_CANONICAL_GOAL_TYPE)
     ?.defaultGoalText;
   return fromMeta?.trim() ? fromMeta : DEMO_CANONICAL_GOAL_TEXT_FALLBACK;
-}
-
-/** LocalStorage profile for demo login — matches seeded SQLite demo for richest gap/path data. */
-export function demoAccountLocalProfile(
-  email: string,
-  goalTypes: Meta['goalTypes'] | undefined,
-): LocalAccount {
-  return {
-    email,
-    goalType: DEMO_CANONICAL_GOAL_TYPE,
-    goalText: canonicalProjectGoalText(goalTypes),
-    displayName: DEMO_SEED_DISPLAY_NAME,
-    dailyBudgetMinutes: DEMO_SEED_DAILY_MINUTES,
-  };
 }
 
 export const FIXED_TEMPLATE_HINT =

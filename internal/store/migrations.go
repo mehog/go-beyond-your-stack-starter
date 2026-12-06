@@ -8,7 +8,8 @@ CREATE TABLE IF NOT EXISTS profiles (
 	display_name TEXT NOT NULL,
 	goal_type TEXT NOT NULL CHECK (goal_type IN ('role','project','new_stack')),
 	goal_text TEXT NOT NULL,
-	daily_budget_minutes INTEGER NOT NULL DEFAULT 20 CHECK (daily_budget_minutes > 0 AND daily_budget_minutes <= 480)
+	daily_budget_minutes INTEGER NOT NULL DEFAULT 20 CHECK (daily_budget_minutes > 0 AND daily_budget_minutes <= 480),
+	is_demo INTEGER NOT NULL DEFAULT 0 CHECK (is_demo IN (0, 1))
 );
 
 CREATE TABLE IF NOT EXISTS custom_skills (

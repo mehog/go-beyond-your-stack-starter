@@ -14,6 +14,7 @@ import { MetaService } from '../core/meta.service';
 import { DashboardService } from '../core/dashboard.service';
 import { AccountService } from '../core/account.service';
 import { ApiClient } from '../core/api-client.service';
+import { showDemoFeatures } from '../core/demo-profile';
 import { ResetDemoDialogComponent } from './reset-demo-dialog.component';
 
 @Component({
@@ -133,6 +134,11 @@ export class ShellComponent implements OnInit {
     return name ? name.charAt(0).toUpperCase() : '?';
   }
 
+  showDemoReset(): boolean {
+    const d = this.dashboardService.data();
+    return showDemoFeatures(this.metaService.meta(), d?.profile);
+  }
+
   toggleSidenav(): void {
     this.sidenavOpened.update((v) => !v);
   }
@@ -155,7 +161,13 @@ export class ShellComponent implements OnInit {
   resetDemo(): void {
     this.api
       .demoReset()
-      .then(() => this.dashboardService.refresh())
+      .then((res) => {
+        const current = this.accountService.account();
+        if (current) {
+          this.accountService.save({ ...current, profileId: res.profileId });
+        }
+        return this.dashboardService.refresh();
+      })
       .then(() => this.snackBar.open('Demo data reset', 'OK', { duration: 3000 }))
       .catch((e: Error) => this.snackBar.open(e.message, 'Dismiss', { duration: 5000 }));
   }

@@ -9,16 +9,16 @@ import (
 
 func TestUpsertProfileSkillUpdatesGap(t *testing.T) {
 	ctx := context.Background()
-	apiApp := testAdvisorAPI(t)
+	apiApp, profileID := testAdvisorAPI(t)
 
-	if err := apiApp.UpsertProfileSkill(ctx, ProfileSkillInput{
+	if err := apiApp.UpsertProfileSkill(ctx, profileID, ProfileSkillInput{
 		GraphSkillID: 221,
 		Level:        "working",
 		Years:        3,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	d, err := apiApp.LoadDashboard(ctx, apiApp.ProfileID)
+	d, err := apiApp.LoadDashboard(ctx, profileID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,11 +31,11 @@ func TestUpsertProfileSkillUpdatesGap(t *testing.T) {
 
 func TestDeleteProfileSkill(t *testing.T) {
 	ctx := context.Background()
-	apiApp := testAdvisorAPI(t)
-	if err := apiApp.DeleteProfileSkill(ctx, learning.GraphKey(233)); err != nil {
+	apiApp, profileID := testAdvisorAPI(t)
+	if err := apiApp.DeleteProfileSkill(ctx, profileID, learning.GraphKey(233)); err != nil {
 		t.Fatal(err)
 	}
-	st, err := apiApp.Service.LoadProfileState(ctx, apiApp.ProfileID)
+	st, err := apiApp.Service.LoadProfileState(ctx, profileID)
 	if err != nil {
 		t.Fatal(err)
 	}

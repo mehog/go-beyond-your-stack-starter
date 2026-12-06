@@ -61,71 +61,82 @@
                 </div>
               </div>
             </section>
-          } @else if (d.pendingProposal && d.proposalId && hasActionableProposal(d)) {
-            <section class="workspace-card proposal-card">
-              <div class="workspace-card-body">
-                <span class="tag tag--accent">Proposed change</span>
-                @if (d.pendingProposal.title) {
-                  <h2 class="proposal-title">{{ d.pendingProposal.title }}</h2>
-                }
-                @if (d.pendingProposal.bridge_notes) {
-                  <p class="muted small">{{ d.pendingProposal.bridge_notes }}</p>
-                }
-                @if (
-                  d.pendingProposal.before?.length &&
-                  d.pendingProposal.after?.length &&
-                  pathOrderChanged(d.pendingProposal)
-                ) {
-                  <div class="path-preview">
-                    <div class="path-preview-col">
-                      <h3>Current order</h3>
-                      <ol>
-                        @for (name of d.pendingProposal.before; track $index) {
-                          <li>{{ name }}</li>
-                        }
-                      </ol>
-                    </div>
-                    <div class="path-preview-col after">
-                      <h3>Proposed order</h3>
-                      <ol>
-                        @for (name of d.pendingProposal.after; track $index) {
-                          <li>{{ name }}</li>
-                        }
-                      </ol>
-                    </div>
-                  </div>
-                }
-                @for (p of d.pendingProposal.proposals; track $index) {
-                  <p class="small proposal-rationale">{{ p.rationale }}</p>
-                }
-                <div class="actions">
-                  <button mat-flat-button color="primary" type="button" (click)="accept(d.proposalId!)">
-                    Apply change
-                  </button>
-                  <button mat-stroked-button type="button" (click)="reject(d.proposalId!)">Dismiss</button>
-                </div>
-              </div>
-            </section>
           } @else {
-            <section class="workspace-card">
-              <header class="workspace-card-head"><h2>Review your remaining steps</h2></header>
-              <div class="workspace-card-body">
-                <p class="muted">
-                  Ask for a suggestion based on your goal, experience, and remaining steps.
-                </p>
-                <div class="actions">
-                  <button
-                    mat-flat-button
-                    color="primary"
-                    type="button"
-                    [disabled]="requesting()"
-                    (click)="request()"
-                  >
-                    Request advice
-                  </button>
+            @if (proposalView(); as proposal) {
+              <section class="workspace-card proposal-card">
+                <header class="workspace-card-head">
+                  <h2>{{ proposal.title }}</h2>
+                  <span class="tag tag--accent">Proposed change</span>
+                </header>
+                <div class="workspace-card-body">
+                  @if (proposal.bridgeNotes) {
+                    <p class="advisor-notice" role="status">{{ proposal.bridgeNotes }}</p>
+                  }
+                  @if (proposal.showPathPreview) {
+                    <div class="path-preview">
+                      <div class="path-preview-col">
+                        <h3>Current order</h3>
+                        <ol>
+                          @for (name of proposal.before; track $index) {
+                            <li [class.path-moved]="name === proposal.movedSkill">{{ name }}</li>
+                          }
+                        </ol>
+                      </div>
+                      <div class="path-preview-col after">
+                        <h3>Proposed order</h3>
+                        <ol>
+                          @for (name of proposal.after; track $index) {
+                            <li [class.path-moved]="name === proposal.movedSkill">{{ name }}</li>
+                          }
+                        </ol>
+                      </div>
+                    </div>
+                  }
+                  @for (item of proposal.items; track $index) {
+                    <div class="proposal-detail">
+                      <span class="tag">{{ item.type }}</span>
+                      <p class="proposal-summary">{{ item.summary }}</p>
+                      @if (item.rationale) {
+                        <p class="small muted proposal-rationale">{{ item.rationale }}</p>
+                      }
+                    </div>
+                  }
+                  <div class="actions">
+                    <button
+                      mat-flat-button
+                      color="primary"
+                      type="button"
+                      (click)="accept(d.proposalId!)"
+                    >
+                      Apply change
+                    </button>
+                    <button mat-stroked-button type="button" (click)="reject(d.proposalId!)">
+                      Dismiss
+                    </button>
+                  </div>
                 </div>
-              </div>
-            </section>
+              </section>
+            } @else {
+              <section class="workspace-card">
+                <header class="workspace-card-head"><h2>Review your remaining steps</h2></header>
+                <div class="workspace-card-body">
+                  <p class="muted">
+                    Ask for a suggestion based on your goal, experience, and remaining steps.
+                  </p>
+                  <div class="actions">
+                    <button
+                      mat-flat-button
+                      color="primary"
+                      type="button"
+                      [disabled]="requesting()"
+                      (click)="request()"
+                    >
+                      Request advice
+                    </button>
+                  </div>
+                </div>
+              </section>
+            }
           }
         </div>
 
@@ -144,21 +155,23 @@
               </div>
             </div>
           </section>
-          <section class="workspace-card">
-            <header class="workspace-card-head"><h2>Demo controls</h2></header>
-            <div class="workspace-card-body">
-              <p class="muted small">Exercise the real HTTP advisor client against a local 503 response.</p>
-              <button
-                mat-stroked-button
-                type="button"
-                class="simulate-fail-btn"
-                [disabled]="requesting()"
-                (click)="simulateFailure()"
-              >
-                Simulate request failure
-              </button>
-            </div>
-          </section>
+          @if (showDemoControls()) {
+            <section class="workspace-card">
+              <header class="workspace-card-head"><h2>Demo controls</h2></header>
+              <div class="workspace-card-body">
+                <p class="muted small">Exercise the real HTTP advisor client against a local 503 response.</p>
+                <button
+                  mat-stroked-button
+                  type="button"
+                  class="simulate-fail-btn"
+                  [disabled]="requesting()"
+                  (click)="simulateFailure()"
+                >
+                  Simulate request failure
+                </button>
+              </div>
+            </section>
+          }
         </div>
       </div>
     }

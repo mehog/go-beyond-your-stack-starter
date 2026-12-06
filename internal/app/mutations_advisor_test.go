@@ -11,7 +11,7 @@ import (
 	"github.com/mehog/go-beyond-your-stack/internal/store"
 )
 
-func testAdvisorAPI(t *testing.T) *API {
+func testAdvisorAPI(t *testing.T) (*API, int64) {
 	t.Helper()
 	tax, err := learning.LoadTaxonomy()
 	if err != nil {
@@ -37,14 +37,13 @@ func testAdvisorAPI(t *testing.T) *API {
 			Prereqs:  pg,
 			Advisor:  &advisor.StaticAdvisor{},
 		},
-		ProfileID: id,
-	}
+	}, id
 }
 
 func TestAcceptAdvisorReorderPersistsOrder(t *testing.T) {
-	apiApp := testAdvisorAPI(t)
+	apiApp, profileID := testAdvisorAPI(t)
 	ctx := context.Background()
-	_, res, err := apiApp.Service.PlanForProfile(ctx, apiApp.ProfileID)
+	_, res, err := apiApp.Service.PlanForProfile(ctx, profileID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,15 +67,15 @@ func TestAcceptAdvisorReorderPersistsOrder(t *testing.T) {
 		},
 		PathKeys: learning.PathKeyStrings(keys),
 	})
-	propID, err := apiApp.Service.Store.SaveProposal(ctx, apiApp.ProfileID, payload)
+	propID, err := apiApp.Service.Store.SaveProposal(ctx, profileID, payload)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := apiApp.AcceptAdvisor(ctx, propID); err != nil {
+	if err := apiApp.AcceptAdvisor(ctx, profileID, propID); err != nil {
 		t.Fatal(err)
 	}
 
-	st, res2, err := apiApp.Service.PlanForProfile(ctx, apiApp.ProfileID)
+	st, res2, err := apiApp.Service.PlanForProfile(ctx, profileID)
 	if err != nil {
 		t.Fatal(err)
 	}

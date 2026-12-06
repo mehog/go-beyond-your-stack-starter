@@ -39,7 +39,25 @@ func (s *Store) migrate() error {
 		return fmt.Errorf("migrate: %w", err)
 	}
 	_, _ = s.db.Exec(`ALTER TABLE path_snapshots ADD COLUMN previous_json TEXT`)
-	return s.EnsureDemoAccount(context.Background())
+	_, _ = s.db.Exec(`ALTER TABLE accounts ADD COLUMN profile_id INTEGER REFERENCES profiles(id)`)
+	_, _ = s.db.Exec(`ALTER TABLE profiles ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0`)
+	ctx := context.Background()
+	if err := s.EnsureDemoAccount(ctx); err != nil {
+		return err
+	}
+	if err := s.backfillAccountProfiles(ctx); err != nil {
+		return err
+	}
+	return s.backfillDemoProfileFlag(ctx)
+}
+
+func (s *Store) backfillDemoProfileFlag(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx, `
+		UPDATE profiles SET is_demo = 1
+		WHERE id = (SELECT profile_id FROM accounts WHERE email = ? LIMIT 1)`,
+		DemoAccountEmail,
+	)
+	return err
 }
 
 type Profile struct {
@@ -48,6 +66,7 @@ type Profile struct {
 	GoalType           string
 	GoalText           string
 	DailyBudgetMinutes int
+	IsDemo             bool
 }
 
 type DashboardState struct {
@@ -70,14 +89,23 @@ type AdvisorProposal struct {
 }
 
 func (s *Store) EnsureDemoProfile(ctx context.Context) (int64, error) {
+	var linked sql.NullInt64
+	err := s.db.QueryRowContext(ctx,
+		`SELECT profile_id FROM accounts WHERE email = ? LIMIT 1`, DemoAccountEmail).Scan(&linked)
+	if err == nil && linked.Valid && linked.Int64 > 0 {
+		return linked.Int64, nil
+	}
 	var count int
 	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM profiles`).Scan(&count); err != nil {
 		return 0, err
 	}
 	if count > 0 {
 		var id int64
-		err := s.db.QueryRowContext(ctx, `SELECT id FROM profiles ORDER BY id LIMIT 1`).Scan(&id)
-		return id, err
+		if err := s.db.QueryRowContext(ctx, `SELECT id FROM profiles ORDER BY id LIMIT 1`).Scan(&id); err != nil {
+			return 0, err
+		}
+		_ = s.LinkDemoAccountProfile(ctx, id)
+		return id, nil
 	}
 	return s.seedDemo(ctx)
 }
@@ -123,8 +151,8 @@ func (s *Store) seedDemo(ctx context.Context) (int64, error) {
 
 func seedDemoTx(ctx context.Context, tx *sql.Tx) (int64, error) {
 	res, err := tx.ExecContext(ctx, `
-		INSERT INTO profiles (display_name, goal_type, goal_text, daily_budget_minutes)
-		VALUES (?, 'project', ?, 20)`,
+		INSERT INTO profiles (display_name, goal_type, goal_text, daily_budget_minutes, is_demo)
+		VALUES (?, 'project', ?, 20, 1)`,
 		"Demo Developer",
 		"Build a production-ready Go HTTP API",
 	)
@@ -160,6 +188,12 @@ func seedDemoTx(ctx context.Context, tx *sql.Tx) (int64, error) {
 		return 0, err
 	}
 	if err := ensureDemoAccountTx(ctx, tx); err != nil {
+		return 0, err
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE accounts SET profile_id = ? WHERE email = ?`,
+		pid, DemoAccountEmail,
+	); err != nil {
 		return 0, err
 	}
 	return pid, nil
@@ -198,12 +232,14 @@ func (s *Store) ReplaceGoalRequirements(ctx context.Context, profileID int64, re
 
 func (s *Store) LoadDashboard(ctx context.Context, profileID int64) (*DashboardState, error) {
 	var p Profile
+	var isDemo int
 	err := s.db.QueryRowContext(ctx, `
-		SELECT id, display_name, goal_type, goal_text, daily_budget_minutes FROM profiles WHERE id = ?`, profileID).
-		Scan(&p.ID, &p.DisplayName, &p.GoalType, &p.GoalText, &p.DailyBudgetMinutes)
+		SELECT id, display_name, goal_type, goal_text, daily_budget_minutes, is_demo FROM profiles WHERE id = ?`, profileID).
+		Scan(&p.ID, &p.DisplayName, &p.GoalType, &p.GoalText, &p.DailyBudgetMinutes, &isDemo)
 	if err != nil {
 		return nil, err
 	}
+	p.IsDemo = isDemo != 0
 
 	customNames, err := s.loadCustomNames(ctx, profileID)
 	if err != nil {

@@ -70,7 +70,7 @@
             <mat-icon aria-hidden="true">logout</mat-icon>
             <span>Log out</span>
           </button>
-          @if (metaService.meta()?.demoResetEnabled) {
+          @if (showDemoReset()) {
             <button mat-menu-item type="button" (click)="confirmReset()">
               <mat-icon aria-hidden="true">restart_alt</mat-icon>
               <span>Reset demo data</span>

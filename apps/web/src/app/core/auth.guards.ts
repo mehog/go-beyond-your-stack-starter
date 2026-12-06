@@ -8,6 +8,9 @@ export const accountGuard: CanActivateFn = () => {
   if (account.isLoggedIn()) {
     return true;
   }
+  if (account.account()?.email && account.profileId() === null) {
+    account.clear();
+  }
   return router.createUrlTree(['/welcome']);
 };
 

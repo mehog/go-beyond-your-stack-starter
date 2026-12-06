@@ -165,12 +165,6 @@ export class ProfileComponent implements OnInit {
     if (text) {
       this.form.controls.goalText.setValue(text, { emitEvent: false });
     }
-    if (this.account.account()) {
-      this.account.update({
-        goalType: DEMO_CANONICAL_GOAL_TYPE,
-        goalText: text || this.form.controls.goalText.value,
-      });
-    }
   }
 
   syncGoalTextField(): void {
@@ -199,7 +193,6 @@ export class ProfileComponent implements OnInit {
     const body = this.form.getRawValue();
     this.api
       .updateProfile(body)
-      .then(() => this.account.update(body))
       .then(() => this.dashboard.refresh())
       .then(() => this.snackBar.open('Profile saved', 'OK', { duration: 3000 }))
       .catch((e: Error) => this.snackBar.open(e.message, 'Dismiss', { duration: 5000 }));

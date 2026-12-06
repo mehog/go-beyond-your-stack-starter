@@ -1,6 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 import { ApiClient } from './api-client.service';
-import { AccountService } from './account.service';
+import { normalizeDashboard } from './advisor-proposal';
 import { Dashboard } from '../models/api';
 
 @Injectable({ providedIn: 'root' })
@@ -9,10 +9,7 @@ export class DashboardService {
   readonly loading = signal(false);
   readonly error = signal('');
 
-  constructor(
-    private readonly api: ApiClient,
-    private readonly account: AccountService,
-  ) {}
+  constructor(private readonly api: ApiClient) {}
 
   refresh(): Promise<Dashboard | null> {
     this.loading.set(true);
@@ -20,9 +17,9 @@ export class DashboardService {
     return this.api
       .dashboard()
       .then((d) => {
-        const merged = { ...d, profile: this.account.mergeProfile(d.profile) };
-        this.data.set(merged);
-        return merged;
+        const normalized = normalizeDashboard(d);
+        this.data.set(normalized);
+        return normalized;
       })
       .catch((e: Error) => {
         this.error.set(e.message);

@@ -17,7 +17,7 @@ func (s *Server) handleAuthRegister(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	email, err := s.App.RegisterAccount(r.Context(), body.Email)
+	res, err := s.App.RegisterAccount(r.Context(), body.Email)
 	if errors.Is(err, app.ErrEmailTaken) {
 		writeErr(w, http.StatusConflict, err.Error())
 		return
@@ -26,7 +26,7 @@ func (s *Server) handleAuthRegister(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]string{"email": email})
+	writeJSON(w, http.StatusCreated, res)
 }
 
 func (s *Server) handleAuthLogin(w http.ResponseWriter, r *http.Request) {
@@ -35,7 +35,7 @@ func (s *Server) handleAuthLogin(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	email, err := s.App.LoginAccount(r.Context(), body.Email)
+	res, err := s.App.LoginAccount(r.Context(), body.Email)
 	if errors.Is(err, app.ErrEmailUnknown) {
 		writeErr(w, http.StatusNotFound, err.Error())
 		return
@@ -44,14 +44,14 @@ func (s *Server) handleAuthLogin(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"email": email})
+	writeJSON(w, http.StatusOK, res)
 }
 
 func (s *Server) handleAuthDemo(w http.ResponseWriter, r *http.Request) {
-	email, err := s.App.DemoLoginAccount(r.Context())
+	res, err := s.App.DemoLoginAccount(r.Context())
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"email": email})
+	writeJSON(w, http.StatusOK, res)
 }

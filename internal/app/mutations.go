@@ -29,13 +29,13 @@ func ParseGoalType(raw string) (string, bool) {
 	}
 }
 
-func (a *API) UpdateProfile(ctx context.Context, in ProfileUpdate) error {
+func (a *API) UpdateProfile(ctx context.Context, profileID int64, in ProfileUpdate) error {
 	budget := in.DailyBudgetMinutes
 	if budget <= 0 {
 		budget = 20
 	}
 	p := store.Profile{
-		ID:                 a.ProfileID,
+		ID:                 profileID,
 		DisplayName:        strings.TrimSpace(in.DisplayName),
 		GoalType:           in.GoalType,
 		GoalText:           strings.TrimSpace(in.GoalText),
@@ -62,11 +62,11 @@ func (a *API) UpdateProfile(ctx context.Context, in ProfileUpdate) error {
 	if !ok {
 		return errors.New("invalid goal type")
 	}
-	before := a.pathNamesBefore(ctx)
-	if err := a.Service.Store.ReplaceGoalRequirements(ctx, a.ProfileID, reqs); err != nil {
+	before := a.pathNamesBefore(ctx, profileID)
+	if err := a.Service.Store.ReplaceGoalRequirements(ctx, profileID, reqs); err != nil {
 		return err
 	}
-	a.snapshotAfterMutation(ctx, before, "Goal requirements updated")
+	a.snapshotAfterMutation(ctx, profileID, before, "Goal requirements updated")
 	return nil
 }
 
@@ -76,7 +76,7 @@ type GapRequirementInput struct {
 	TargetLevel     learning.Level
 }
 
-func (a *API) AddGapRequirement(ctx context.Context, in GapRequirementInput) error {
+func (a *API) AddGapRequirement(ctx context.Context, profileID int64, in GapRequirementInput) error {
 	hasGraph := in.GraphSkillID != 0
 	hasCustom := strings.TrimSpace(in.CustomSkillName) != ""
 	if hasGraph == hasCustom {
@@ -89,7 +89,7 @@ func (a *API) AddGapRequirement(ctx context.Context, in GapRequirementInput) err
 	if target > learning.LevelStrong {
 		target = learning.LevelStrong
 	}
-	before := a.pathNamesBefore(ctx)
+	before := a.pathNamesBefore(ctx, profileID)
 	if hasCustom {
 		name := strings.TrimSpace(in.CustomSkillName)
 		if id, ok := a.Service.Taxonomy.ByName[learning.NormalizeSkillName(name)]; ok {
@@ -102,57 +102,57 @@ func (a *API) AddGapRequirement(ctx context.Context, in GapRequirementInput) err
 		if _, ok := a.Service.Taxonomy.ByID[in.GraphSkillID]; !ok {
 			return errors.New("unknown graph skill")
 		}
-		if err := a.Service.Store.UpsertGraphAddition(ctx, a.ProfileID, in.GraphSkillID, target); err != nil {
+		if err := a.Service.Store.UpsertGraphAddition(ctx, profileID, in.GraphSkillID, target); err != nil {
 			return err
 		}
-		a.snapshotAfterMutation(ctx, before, "Goal requirements updated")
+		a.snapshotAfterMutation(ctx, profileID, before, "Goal requirements updated")
 		return nil
 	}
-	customID, err := a.Service.Store.EnsureCustomSkill(ctx, a.ProfileID, in.CustomSkillName)
+	customID, err := a.Service.Store.EnsureCustomSkill(ctx, profileID, in.CustomSkillName)
 	if err != nil {
 		return err
 	}
-	if err := a.Service.Store.UpsertCustomAddition(ctx, a.ProfileID, customID, target); err != nil {
+	if err := a.Service.Store.UpsertCustomAddition(ctx, profileID, customID, target); err != nil {
 		return err
 	}
-	a.snapshotAfterMutation(ctx, before, "Goal requirements updated")
+	a.snapshotAfterMutation(ctx, profileID, before, "Goal requirements updated")
 	return nil
 }
 
-func (a *API) WaiveGapSkill(ctx context.Context, key learning.SkillKey) error {
+func (a *API) WaiveGapSkill(ctx context.Context, profileID int64, key learning.SkillKey) error {
 	if key.GraphID == 0 && key.CustomID == 0 {
 		return errors.New("skillKey required")
 	}
-	st, err := a.Service.LoadProfileState(ctx, a.ProfileID)
+	st, err := a.Service.LoadProfileState(ctx, profileID)
 	if err != nil {
 		return err
 	}
 	if err := a.Service.ValidateWaive(st, key); err != nil {
 		return err
 	}
-	before := a.pathNamesBefore(ctx)
+	before := a.pathNamesBefore(ctx, profileID)
 	name := a.Service.Taxonomy.Name(key, st.CustomNames)
-	if err := a.Service.Store.WaiveSkillKey(ctx, a.ProfileID, key); err != nil {
+	if err := a.Service.Store.WaiveSkillKey(ctx, profileID, key); err != nil {
 		return err
 	}
-	a.snapshotAfterMutation(ctx, before, "Goal requirements updated", "Skipped "+name)
+	a.snapshotAfterMutation(ctx, profileID, before, "Goal requirements updated", "Skipped "+name)
 	return nil
 }
 
-func (a *API) RestoreGapSkill(ctx context.Context, key learning.SkillKey) error {
+func (a *API) RestoreGapSkill(ctx context.Context, profileID int64, key learning.SkillKey) error {
 	if key.GraphID == 0 && key.CustomID == 0 {
 		return errors.New("skillKey required")
 	}
-	st, err := a.Service.LoadProfileState(ctx, a.ProfileID)
+	st, err := a.Service.LoadProfileState(ctx, profileID)
 	if err != nil {
 		return err
 	}
-	before := a.pathNamesBefore(ctx)
+	before := a.pathNamesBefore(ctx, profileID)
 	name := a.Service.Taxonomy.Name(key, st.CustomNames)
-	if err := a.Service.Store.UnwaiveSkillKey(ctx, a.ProfileID, key); err != nil {
+	if err := a.Service.Store.UnwaiveSkillKey(ctx, profileID, key); err != nil {
 		return err
 	}
-	a.snapshotAfterMutation(ctx, before, "Goal requirements updated", "Restored "+name)
+	a.snapshotAfterMutation(ctx, profileID, before, "Goal requirements updated", "Restored "+name)
 	return nil
 }
 
@@ -178,7 +178,7 @@ func parseProfileLevel(raw string) (learning.Level, error) {
 	}
 }
 
-func (a *API) UpsertProfileSkill(ctx context.Context, in ProfileSkillInput) error {
+func (a *API) UpsertProfileSkill(ctx context.Context, profileID int64, in ProfileSkillInput) error {
 	level, err := parseProfileLevel(in.Level)
 	if err != nil {
 		return err
@@ -188,7 +188,7 @@ func (a *API) UpsertProfileSkill(ctx context.Context, in ProfileSkillInput) erro
 	if hasGraph == hasCustom {
 		return errors.New("provide graphSkillId or customSkillName")
 	}
-	before := a.pathNamesBefore(ctx)
+	before := a.pathNamesBefore(ctx, profileID)
 	if hasCustom {
 		name := strings.TrimSpace(in.CustomSkillName)
 		if id, ok := a.Service.Taxonomy.ByName[learning.NormalizeSkillName(name)]; ok {
@@ -201,45 +201,45 @@ func (a *API) UpsertProfileSkill(ctx context.Context, in ProfileSkillInput) erro
 		if _, ok := a.Service.Taxonomy.ByID[in.GraphSkillID]; !ok {
 			return errors.New("unknown graph skill")
 		}
-		if err := a.Service.Store.UpsertProfileGraphSkill(ctx, a.ProfileID, in.GraphSkillID, level, in.Years); err != nil {
+		if err := a.Service.Store.UpsertProfileGraphSkill(ctx, profileID, in.GraphSkillID, level, in.Years); err != nil {
 			return err
 		}
 	} else {
-		customID, err := a.Service.Store.EnsureCustomSkill(ctx, a.ProfileID, in.CustomSkillName)
+		customID, err := a.Service.Store.EnsureCustomSkill(ctx, profileID, in.CustomSkillName)
 		if err != nil {
 			return err
 		}
-		if err := a.Service.Store.UpsertProfileCustomSkill(ctx, a.ProfileID, customID, level, in.Years); err != nil {
+		if err := a.Service.Store.UpsertProfileCustomSkill(ctx, profileID, customID, level, in.Years); err != nil {
 			return err
 		}
 	}
-	a.snapshotAfterMutation(ctx, before, "Profile updated")
+	a.snapshotAfterMutation(ctx, profileID, before, "Profile updated")
 	return nil
 }
 
-func (a *API) DeleteProfileSkill(ctx context.Context, key learning.SkillKey) error {
+func (a *API) DeleteProfileSkill(ctx context.Context, profileID int64, key learning.SkillKey) error {
 	if key.GraphID == 0 && key.CustomID == 0 {
 		return errors.New("skillKey or graphSkillId required")
 	}
-	before := a.pathNamesBefore(ctx)
-	if err := a.Service.Store.DeleteProfileSkillKey(ctx, a.ProfileID, key); err != nil {
+	before := a.pathNamesBefore(ctx, profileID)
+	if err := a.Service.Store.DeleteProfileSkillKey(ctx, profileID, key); err != nil {
 		return err
 	}
-	a.snapshotAfterMutation(ctx, before, "Profile updated")
+	a.snapshotAfterMutation(ctx, profileID, before, "Profile updated")
 	return nil
 }
 
-func (a *API) CompletePathStep(ctx context.Context, skillKey string) error {
+func (a *API) CompletePathStep(ctx context.Context, profileID int64, skillKey string) error {
 	key, err := learning.ParseSkillKey(skillKey)
 	if err != nil {
 		return err
 	}
-	if err := a.Service.Store.CompleteStep(ctx, a.ProfileID, key); err != nil {
+	if err := a.Service.Store.CompleteStep(ctx, profileID, key); err != nil {
 		return err
 	}
-	_, res, err := a.Service.PlanForProfile(ctx, a.ProfileID)
+	_, res, err := a.Service.PlanForProfile(ctx, profileID)
 	if err == nil {
-		_ = a.Service.AfterMutation(ctx, a.ProfileID, KeysFromSteps(res.Path))
+		_ = a.Service.AfterMutation(ctx, profileID, KeysFromSteps(res.Path))
 	}
 	return nil
 }
@@ -252,11 +252,10 @@ func (a *API) ResetDemo(ctx context.Context) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	a.ProfileID = id
 	return id, nil
 }
 
-func (a *API) AcceptAdvisor(ctx context.Context, proposalID int64) error {
+func (a *API) AcceptAdvisor(ctx context.Context, profileID int64, proposalID int64) error {
 	raw, err := a.Service.Store.PendingProposalPayload(ctx, proposalID)
 	if err != nil {
 		return err
@@ -266,7 +265,7 @@ func (a *API) AcceptAdvisor(ctx context.Context, proposalID int64) error {
 		return err
 	}
 
-	_, resBefore, err := a.Service.PlanForProfile(ctx, a.ProfileID)
+	_, resBefore, err := a.Service.PlanForProfile(ctx, profileID)
 	if err != nil {
 		return err
 	}
@@ -280,19 +279,19 @@ func (a *API) AcceptAdvisor(ctx context.Context, proposalID int64) error {
 		if p.Type != "waive" {
 			continue
 		}
-		st, err := a.Service.LoadProfileState(ctx, a.ProfileID)
+		st, err := a.Service.LoadProfileState(ctx, profileID)
 		if err != nil {
 			return err
 		}
 		if err := a.Service.ValidateWaive(st, learning.GraphKey(p.GraphID)); err != nil {
 			return err
 		}
-		if err := a.Service.Store.ApplyWaiveFromProposal(ctx, a.ProfileID, p.GraphID); err != nil {
+		if err := a.Service.Store.ApplyWaiveFromProposal(ctx, profileID, p.GraphID); err != nil {
 			return err
 		}
 	}
 
-	_, res, err := a.Service.PlanForProfile(ctx, a.ProfileID)
+	_, res, err := a.Service.PlanForProfile(ctx, profileID)
 	if err != nil {
 		return err
 	}
@@ -309,18 +308,19 @@ func (a *API) AcceptAdvisor(ctx context.Context, proposalID int64) error {
 		finalKeys = newKeys
 	}
 
-	if err := a.Service.SavePathOrderWithBaseline(ctx, a.ProfileID, finalKeys, baseline); err != nil {
+	if err := a.Service.SavePathOrderWithBaseline(ctx, profileID, finalKeys, baseline); err != nil {
 		return err
 	}
 	if payload.Title != "" {
-		a.logAdvisorChange(ctx, payload.Title+" · advisor")
+		a.logAdvisorChange(ctx, profileID, payload.Title+" · advisor")
 	} else {
-		a.logAdvisorChange(ctx, "Learning path updated · advisor")
+		a.logAdvisorChange(ctx, profileID, "Learning path updated · advisor")
 	}
 	return a.Service.Store.MarkProposalStatus(ctx, proposalID, "accepted")
 }
 
-func (a *API) RejectAdvisor(ctx context.Context, proposalID int64) error {
+func (a *API) RejectAdvisor(ctx context.Context, profileID int64, proposalID int64) error {
+	_ = profileID
 	_, err := a.Service.Store.ResolveProposal(ctx, proposalID, "rejected")
 	return err
 }

@@ -9,6 +9,7 @@ export interface Profile {
   goalType: string;
   goalText: string;
   dailyBudgetMinutes: number;
+  isDemo?: boolean;
 }
 
 export interface SkillRow {
@@ -85,7 +86,6 @@ export interface Dashboard {
   planError?: string;
   pendingProposal?: PendingProposal | null;
   proposalId?: number;
-  demoResetEnabled: boolean;
 }
 
 export interface Meta {

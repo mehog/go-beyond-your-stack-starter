@@ -30,27 +30,27 @@ func planChangeMessages(before, after []string, cause string) []string {
 	return out
 }
 
-func (a *API) pathNamesBefore(ctx context.Context) []string {
-	_, res, err := a.Service.PlanForProfile(ctx, a.ProfileID)
+func (a *API) pathNamesBefore(ctx context.Context, profileID int64) []string {
+	_, res, err := a.Service.PlanForProfile(ctx, profileID)
 	if err != nil {
 		return nil
 	}
 	return pathStepNames(res.Path)
 }
 
-func (a *API) snapshotAfterMutation(ctx context.Context, before []string, cause string, extra ...string) {
-	_, res, err := a.Service.PlanForProfile(ctx, a.ProfileID)
+func (a *API) snapshotAfterMutation(ctx context.Context, profileID int64, before []string, cause string, extra ...string) {
+	_, res, err := a.Service.PlanForProfile(ctx, profileID)
 	if err != nil {
 		return
 	}
-	_ = a.Service.AfterMutation(ctx, a.ProfileID, KeysFromSteps(res.Path))
+	_ = a.Service.AfterMutation(ctx, profileID, KeysFromSteps(res.Path))
 	msgs := planChangeMessages(before, pathStepNames(res.Path), cause)
 	msgs = append(msgs, extra...)
-	_ = a.Service.Store.AppendPlanEvents(ctx, a.ProfileID, msgs)
+	_ = a.Service.Store.AppendPlanEvents(ctx, profileID, msgs)
 }
 
-func (a *API) logAdvisorChange(ctx context.Context, message string) {
-	_ = a.Service.Store.AppendPlanEvents(ctx, a.ProfileID, []string{message})
+func (a *API) logAdvisorChange(ctx context.Context, profileID int64, message string) {
+	_ = a.Service.Store.AppendPlanEvents(ctx, profileID, []string{message})
 }
 
 func ParseGapTargetLevel(raw string) learning.Level {

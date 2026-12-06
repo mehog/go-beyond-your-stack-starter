@@ -223,14 +223,50 @@ git log -1 --format='%B' <hash> | rg '^Decision:'
 - **Commits:** `fdc2c7e`
 - **Looking back:** Extends D6; normal “Request advice” errors still snackbar-only—only simulate drives the full unavailable card. Could unify later.
 
+### D16. One profile row per email (client-sent profile id)
+
+- **When:** post-D15 iteration
+- **Area:** data / API / UI
+- **Context:** D9 registered emails but every user still read and mutated the same demo SQLite profile via a process-wide `API.ProfileID`. Multi-user demos and real accounts needed isolated skills, gap, path, and proposals without adding JWT or login cookies.
+- **Options considered:** server session mapping email → profile; profile switcher UI; client sends `X-Profile-Id` with existing CSRF cookie.
+- **Choice:** `accounts.profile_id` FK; register creates a starter profile + link; demo account links to seeded profile. Auth returns `{ email, profileId }`; Angular stores both in `gbys.account` and sends `X-Profile-Id` on profile-scoped routes. Handlers resolve id from header (400 if missing/unknown). Removed global `API.ProfileID`. Demo account row uses `profile_id NULL` until seed/backfill so `EnsureDemoProfile` stays rich.
+- **Why:** Schema already keyed learning data by `profile_id`; minimal auth change keeps email gate + CSRF only.
+- **Agent's role:** `accounts_profiles.go`, `profileid.go`, auth/dashboard handlers, Angular interceptor + guards, isolation API tests.
+- **Commits:** _(this commit)_
+- **Looking back:** `localStorage` no longer overlays profile fields on the dashboard—server profile for that id is source of truth. After demo reset, client must adopt new `profileId` from the response.
+
+### D17. `profiles.is_demo` gates demo-only UI and reset
+
+- **When:** post-D16 iteration
+- **Area:** data / API / UI
+- **Context:** `meta.demoResetEnabled` (env `DEMO_RESET`) showed “Reset demo data” for every logged-in user, including personal accounts on D16 profiles.
+- **Options considered:** gate on `demo@demo.com` email in the client; per-profile flag; remove reset from UI entirely.
+- **Choice:** `profiles.is_demo` (JSON `profile.isDemo`), set on seed/reset, backfilled for demo account’s profile. UI uses `showDemoFeatures(meta, profile)` = env flag **and** `isDemo`. `POST /demo/reset` requires demo profile id (403 otherwise). Removed `demoResetEnabled` from dashboard JSON (stays on meta). Skill profile shows “Demo profile” tag; Advisor demo controls use the same gate.
+- **Why:** Demo wipe is profile-scoped intent, not “anyone while server allows reset.”
+- **Agent's role:** store migration/backfill, `ProfileIsDemo`, dashboard DTO, shell/profile/advisor Angular, API tests.
+- **Commits:** _(this commit)_
+- **Looking back:** Env kill switch unchanged. Non-demo users never see reset even when `DEMO_RESET` is on.
+
+### D18. Advisor actionable proposal card via normalized view model
+
+- **When:** post-D16 iteration
+- **Area:** UI
+- **Context:** D12 stored `title`, `before`, `after`, and bridge notes on pending proposals, but the Advisor card often rendered only “Proposed change” and buttons—`profileSkills: null` could break the template via `experienceSummary`, and brittle `@if` chains hid preview content.
+- **Options considered:** fix CSS only; camelCase API rename; normalize payload at dashboard ingest + dedicated proposal view model in the component.
+- **Choice:** `normalizeDashboard()` coerces `profileSkills` to `[]` and pending proposal aliases; `buildProposalView()` drives workspace-card header, `advisor-notice` bridge text, before/after columns, and rationale lines. Go dashboard emits `profileSkills: []` not `null`.
+- **Why:** Reliable D12 preview in the UI regardless of empty skills or snake_case payload fields.
+- **Agent's role:** `advisor-proposal.ts`, advisor template/SCSS, `dashboard.go` + component specs.
+- **Commits:** _(this commit)_
+- **Looking back:** Extends D12/D13 workspace patterns; accept/dismiss unchanged.
+
 ## Anything else
 
 Decisions from D7 onward use “post-Dn iteration” in **When** because work continued after the official five-day hackathon window; the decisions and commit links are unchanged.
 
-Known limitation: single demo profile in the UI (schema supports more). Planner time estimates use fixed hours per level step, documented in `internal/learning/level.go`.
+Known limitation: planner time estimates use fixed hours per level step, documented in `internal/learning/level.go`. Each email has its own profile row (D16); demo-only affordances require `profile.isDemo` (D17).
 
 Dev ergonomics: `npm run dev:api` sources `.env`; `go run ./cmd/server` loads `.env` via `cmd/server/dotenv.go` when present (see `.env.example`).
 
-Gap UI: sections for below target, at target, skipped (waived), and goal requirements; waive/restore wired to API. Path lists steps with embedded tasks; next-step row uses background highlight only (inset accent removed). Progress shows plan history strings plus structural diff. Advisor uses redesigned workspace cards, D12 preview fields, and D15 failure recovery.
+Gap UI: sections for below target, at target, skipped (waived), and goal requirements; waive/restore wired to API. Path lists steps with embedded tasks; next-step row uses background highlight only (inset accent removed). Progress shows plan history strings plus structural diff. Advisor uses redesigned workspace cards, D12 preview via D18 view model, and D15 failure recovery (demo controls when `isDemo`).
 
 `POST /advisor/request` body may be omitted thanks to `decodeOptionalJSON`. Shell regression tests use a stub `BreakpointObserver` (headless Karma can still disconnect in some environments).

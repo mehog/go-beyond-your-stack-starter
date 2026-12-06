@@ -1,9 +1,11 @@
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ApiClient } from '../../core/api-client.service';
+import { buildProposalView } from '../../core/advisor-proposal';
+import { showDemoFeatures } from '../../core/demo-profile';
 import { DashboardService } from '../../core/dashboard.service';
 import { MetaService } from '../../core/meta.service';
 import { Dashboard, PendingProposal } from '../../models/api';
@@ -25,6 +27,14 @@ export class AdvisorComponent implements OnInit, OnDestroy {
   readonly failureMessage = signal<string | null>(null);
   readonly advisorInfo = signal<PendingProposal | null>(null);
 
+  readonly proposalView = computed(() => {
+    const d = this.dashboard.data();
+    if (!d) {
+      return null;
+    }
+    return buildProposalView(d);
+  });
+
   constructor(
     readonly dashboard: DashboardService,
     readonly meta: MetaService,
@@ -39,21 +49,13 @@ export class AdvisorComponent implements OnInit, OnDestroy {
   }
 
   experienceSummary(d: Dashboard): string {
-    const names = d.profileSkills.slice(0, 3).map((s) => s.name);
+    const names = (d.profileSkills ?? []).slice(0, 3).map((s) => s.name);
     return names.length ? names.join(', ') : 'No skills entered';
   }
 
-  hasActionableProposal(d: Dashboard): boolean {
-    return (d.pendingProposal?.proposals?.length ?? 0) > 0;
-  }
-
-  pathOrderChanged(p: PendingProposal): boolean {
-    const before = p.before ?? [];
-    const after = p.after ?? [];
-    if (before.length !== after.length) {
-      return true;
-    }
-    return before.some((name, i) => name !== after[i]);
+  showDemoControls(): boolean {
+    const d = this.dashboard.data();
+    return showDemoFeatures(this.meta.meta(), d?.profile);
   }
 
   request(): void {
@@ -95,7 +97,7 @@ export class AdvisorComponent implements OnInit, OnDestroy {
     if (!d?.proposalId || !d.pendingProposal) {
       return;
     }
-    if (d.pendingProposal.proposals.length > 0) {
+    if ((d.pendingProposal.proposals?.length ?? 0) > 0) {
       return;
     }
     void this.api.rejectAdvisor(d.proposalId).then(() => this.dashboard.refresh());

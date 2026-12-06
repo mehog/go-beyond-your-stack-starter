@@ -6,8 +6,8 @@ import (
 	"strings"
 )
 
-func (a *API) ExportMarkdown(ctx context.Context) (string, error) {
-	d, err := a.LoadDashboard(ctx, a.ProfileID)
+func (a *API) ExportMarkdown(ctx context.Context, profileID int64) (string, error) {
+	d, err := a.LoadDashboard(ctx, profileID)
 	if err != nil {
 		return "", err
 	}
