@@ -64,11 +64,17 @@
         }
         @case (2) {
           <h2>What kind of goal are you working toward?</h2>
+          @if (!aiGoalEnabled()) {
+            <p class="ai-mode-hint">{{ onboardingProjectOnlyHint }}</p>
+          }
           <div class="choice-list">
             @for (gt of meta.meta()?.goalTypes ?? []; track gt.value) {
               <button
                 type="button"
                 class="choice-row"
+                [class.choice-row--locked]="!goalTypeSelectable(gt.value)"
+                [disabled]="!goalTypeSelectable(gt.value)"
+                [attr.aria-disabled]="!goalTypeSelectable(gt.value) ? true : null"
                 (click)="pickGoalType(gt.value)"
               >
                 <span class="choice-text">
@@ -104,9 +110,7 @@
         @case (4) {
           <h2>Describe your goal</h2>
           @if (!aiGoalEnabled()) {
-            <p class="ai-mode-hint">
-              AI mode is not available. This goal uses a fixed skill template.
-            </p>
+            <p class="ai-mode-hint">{{ fixedTemplateHint }}</p>
           }
           <form [formGroup]="goalTextForm" (ngSubmit)="continueGoalText()">
             <mat-form-field appearance="outline" class="full-width">

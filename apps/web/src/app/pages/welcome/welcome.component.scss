@@ -109,8 +109,14 @@
   cursor: pointer;
   text-align: left;
 
-  &:hover {
+  &:hover:not(:disabled) {
     background: rgba(0, 0, 0, 0.04);
+  }
+
+  &--locked,
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
 
   .choice-text {

@@ -149,7 +149,7 @@ git log -1 --format='%B' <hash> | rg '^Decision:'
 - **Why:** Clear first-run UX and illusion of accounts without session complexity; skills/gap/path still use single demo data.
 - **Agent's role:** `internal/store/accounts.go`, handlers, Angular welcome/login/guards, shell logout.
 - **Commits:** `f7b3964`, `f815764`
-- **Looking back:** Login cannot restore profile fields from server—by design. `demo@demo.com` shortcut (`POST /api/v1/auth/demo`) on welcome/login; current graph skills editable via `PUT/DELETE /api/v1/profile/skills`. `f815764` added goal templates, profile skill edits, and gap/path UI polish (no separate `Decision:` trailer).
+- **Looking back:** Login cannot restore profile fields from server—by design. `demo@demo.com` shortcut (`POST /api/v1/auth/demo`) on welcome/login; current graph skills editable via `PUT/DELETE /api/v1/profile/skills`. `f815764` added goal templates, profile skill edits, and gap/path UI polish (no separate `Decision:` trailer). Later: demo login writes full localStorage defaults (`project`, seeded goal text) so merge always matches the richest SQLite demo; onboarding locks goal type to Project when AI is off (extends D11).
 
 ### D10. Honor accepted advisor path order
 
@@ -173,7 +173,7 @@ git log -1 --format='%B' <hash> | rg '^Decision:'
 - **Why:** Honest UX: templates drive the plan offline; live mode unlocks the field for a future mapping step without exposing secrets.
 - **Agent's role:** `env.go`, `meta.go`, `mutations.go`, `GoalTemplateText`, Angular welcome/profile + `api.ts`.
 - **Commits:** `89ddbc7`
-- **Looking back:** Extends D3; path/gap still template-driven until a follow-up maps text → `goal_requirements` when `aiGoalEnabled`.
+- **Looking back:** Extends D3; path/gap still template-driven until a follow-up maps text → `goal_requirements` when `aiGoalEnabled`. When `aiGoalEnabled` is false, welcome onboarding and Profile lock **goal type** to `project` (canonical “Build a production-ready Go HTTP API”) so users stay on the fullest demo template.
 
 ### D12. Advisor reorders limited to legal moves, with preview and accept guards
 

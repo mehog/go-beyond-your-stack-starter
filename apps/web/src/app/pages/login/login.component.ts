@@ -8,6 +8,8 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { AccountService } from '../../core/account.service';
 import { ApiClient } from '../../core/api-client.service';
+import { demoAccountLocalProfile } from '../../core/demo-goal';
+import { MetaService } from '../../core/meta.service';
 
 @Component({
   selector: 'app-login',
@@ -29,6 +31,7 @@ export class LoginComponent {
   private readonly api = inject(ApiClient);
   private readonly account = inject(AccountService);
   private readonly router = inject(Router);
+  private readonly meta = inject(MetaService);
 
   readonly submitting = signal(false);
   readonly error = signal('');
@@ -66,10 +69,13 @@ export class LoginComponent {
     }
     this.error.set('');
     this.submitting.set(true);
-    this.api
-      .authDemo()
+    void this.meta
+      .init()
+      .then(() => this.api.authDemo())
       .then((res) => {
-        this.account.save({ email: res.email });
+        this.account.save(
+          demoAccountLocalProfile(res.email, this.meta.meta()?.goalTypes),
+        );
         return this.router.navigate(['/']);
       })
       .catch((e: Error) => this.error.set(e.message || 'Demo login failed'))

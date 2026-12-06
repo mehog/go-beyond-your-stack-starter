@@ -30,7 +30,7 @@
                 </mat-select>
               </mat-form-field>
               @if (!aiGoalEnabled()) {
-                <p class="ai-mode-hint muted small">AI mode is off. This goal uses a fixed skill template.</p>
+                <p class="ai-mode-hint muted small">{{ fixedTemplateHint }}</p>
               }
               <mat-form-field appearance="outline" class="full-width">
                 <mat-label>Daily minutes</mat-label>

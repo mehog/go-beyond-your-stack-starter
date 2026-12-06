@@ -10,6 +10,10 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AccountService } from '../../core/account.service';
 import { ApiClient } from '../../core/api-client.service';
+import {
+  DEMO_CANONICAL_GOAL_TYPE,
+  FIXED_TEMPLATE_HINT,
+} from '../../core/demo-goal';
 import { DashboardService } from '../../core/dashboard.service';
 import { MetaService } from '../../core/meta.service';
 import { SkillRow } from '../../models/api';
@@ -108,15 +112,25 @@ export class ProfileComponent implements OnInit {
     readonly meta: MetaService,
   ) {}
 
+  readonly fixedTemplateHint = FIXED_TEMPLATE_HINT;
+
   ngOnInit(): void {
-    void this.meta.init().then(() => this.syncGoalTextField());
+    void this.meta.init().then(() => {
+      this.syncGoalTypeLock();
+      this.syncGoalTextField();
+    });
     void this.dashboard.refresh().then((d) => {
       if (d) {
         this.form.patchValue(d.profile);
+        this.enforceProjectGoalWhenFixedTemplate();
+        this.syncGoalTypeLock();
         this.syncGoalTextField();
       }
     });
-    this.form.controls.goalType.valueChanges.subscribe(() => this.syncGoalTextField());
+    this.form.controls.goalType.valueChanges.subscribe(() => {
+      this.enforceProjectGoalWhenFixedTemplate();
+      this.syncGoalTextField();
+    });
     this.addSkillSearch.valueChanges.subscribe((v) => this.addSkillSearchText.set(v));
   }
 
@@ -126,6 +140,37 @@ export class ProfileComponent implements OnInit {
 
   aiGoalEnabled(): boolean {
     return this.meta.meta()?.aiGoalEnabled ?? false;
+  }
+
+  syncGoalTypeLock(): void {
+    const control = this.form.controls.goalType;
+    if (this.aiGoalEnabled()) {
+      control.enable({ emitEvent: false });
+      return;
+    }
+    control.disable({ emitEvent: false });
+  }
+
+  enforceProjectGoalWhenFixedTemplate(): void {
+    if (this.aiGoalEnabled()) {
+      return;
+    }
+    const goalTypeControl = this.form.controls.goalType;
+    if (goalTypeControl.value !== DEMO_CANONICAL_GOAL_TYPE) {
+      goalTypeControl.setValue(DEMO_CANONICAL_GOAL_TYPE, { emitEvent: false });
+    }
+    const text =
+      this.meta.meta()?.goalTypes?.find((g) => g.value === DEMO_CANONICAL_GOAL_TYPE)
+        ?.defaultGoalText ?? '';
+    if (text) {
+      this.form.controls.goalText.setValue(text, { emitEvent: false });
+    }
+    if (this.account.account()) {
+      this.account.update({
+        goalType: DEMO_CANONICAL_GOAL_TYPE,
+        goalText: text || this.form.controls.goalText.value,
+      });
+    }
   }
 
   syncGoalTextField(): void {

@@ -8,6 +8,12 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { AccountService } from '../../core/account.service';
 import { ApiClient } from '../../core/api-client.service';
+import {
+  DEMO_CANONICAL_GOAL_TYPE,
+  FIXED_TEMPLATE_HINT,
+  ONBOARDING_PROJECT_ONLY_HINT,
+  demoAccountLocalProfile,
+} from '../../core/demo-goal';
 import { MetaService } from '../../core/meta.service';
 import { ProfileUpdate } from '../../models/api';
 
@@ -93,13 +99,29 @@ export class WelcomeComponent implements OnInit {
     if (this.nameForm.invalid) {
       return;
     }
+    if (!this.aiGoalEnabled()) {
+      this.goalType = DEMO_CANONICAL_GOAL_TYPE;
+    }
     this.step.set(2);
   }
 
   pickGoalType(value: string): void {
+    if (!this.aiGoalEnabled() && value !== DEMO_CANONICAL_GOAL_TYPE) {
+      return;
+    }
     this.goalType = value;
     this.step.set(3);
   }
+
+  goalTypeSelectable(value: string): boolean {
+    if (this.aiGoalEnabled()) {
+      return true;
+    }
+    return value === DEMO_CANONICAL_GOAL_TYPE;
+  }
+
+  readonly fixedTemplateHint = FIXED_TEMPLATE_HINT;
+  readonly onboardingProjectOnlyHint = ONBOARDING_PROJECT_ONLY_HINT;
 
   continueInterstitial(): void {
     this.syncGoalTextField();
@@ -151,7 +173,9 @@ export class WelcomeComponent implements OnInit {
     this.api
       .authDemo()
       .then((res) => {
-        this.account.save({ email: res.email });
+        this.account.save(
+          demoAccountLocalProfile(res.email, this.meta.meta()?.goalTypes),
+        );
         return this.router.navigate(['/']);
       })
       .catch((e: Error) => this.registerError.set(e.message || 'Demo login failed'))
