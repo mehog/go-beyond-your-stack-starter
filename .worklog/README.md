@@ -189,7 +189,7 @@
 - **Choice:** Optional `simulateFailure` on `POST /api/v1/advisor/request`; `AdvisorSimulateV1Base` points at the process-local OpenAI-compatible root. On simulate, run `HTTPAdvisor.Advise` and return **503** with `AdvisorErrMessage` (path unchanged, no `advisor_proposals` row). Angular “Demo controls” button calls `requestAdvisor(true)` and shows a dedicated unavailable state with retry and link to Path. Integration test `TestAdvisorRequestSimulateFailure503`.
 - **Why:** Demonstrates real adapter failure and safe degradation from the product UI, not only from env docs.
 - **Agent's role:** `service.go`, `handlers.go`, `json.go`, `cmd/server/main.go`, `api_test.go`, advisor component + `api-client.service.ts`.
-- **Commits:** (pending)
+- **Commits:** `fdc2c7e`
 - **Looking back:** Extends D6; normal “Request advice” errors still snackbar-only—only simulate drives the full unavailable card. Could unify later.
 
 ## Anything else
