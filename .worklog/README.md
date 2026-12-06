@@ -232,7 +232,7 @@ git log -1 --format='%B' <hash> | rg '^Decision:'
 - **Choice:** `accounts.profile_id` FK; register creates a starter profile + link; demo account links to seeded profile. Auth returns `{ email, profileId }`; Angular stores both in `gbys.account` and sends `X-Profile-Id` on profile-scoped routes. Handlers resolve id from header (400 if missing/unknown). Removed global `API.ProfileID`. Demo account row uses `profile_id NULL` until seed/backfill so `EnsureDemoProfile` stays rich.
 - **Why:** Schema already keyed learning data by `profile_id`; minimal auth change keeps email gate + CSRF only.
 - **Agent's role:** `accounts_profiles.go`, `profileid.go`, auth/dashboard handlers, Angular interceptor + guards, isolation API tests.
-- **Commits:** _(this commit)_
+- **Commits:** `e9f21ca`
 - **Looking back:** `localStorage` no longer overlays profile fields on the dashboard—server profile for that id is source of truth. After demo reset, client must adopt new `profileId` from the response.
 
 ### D17. `profiles.is_demo` gates demo-only UI and reset
@@ -244,7 +244,7 @@ git log -1 --format='%B' <hash> | rg '^Decision:'
 - **Choice:** `profiles.is_demo` (JSON `profile.isDemo`), set on seed/reset, backfilled for demo account’s profile. UI uses `showDemoFeatures(meta, profile)` = env flag **and** `isDemo`. `POST /demo/reset` requires demo profile id (403 otherwise). Removed `demoResetEnabled` from dashboard JSON (stays on meta). Skill profile shows “Demo profile” tag; Advisor demo controls use the same gate.
 - **Why:** Demo wipe is profile-scoped intent, not “anyone while server allows reset.”
 - **Agent's role:** store migration/backfill, `ProfileIsDemo`, dashboard DTO, shell/profile/advisor Angular, API tests.
-- **Commits:** _(this commit)_
+- **Commits:** `e9f21ca`
 - **Looking back:** Env kill switch unchanged. Non-demo users never see reset even when `DEMO_RESET` is on.
 
 ### D18. Advisor actionable proposal card via normalized view model
@@ -256,7 +256,7 @@ git log -1 --format='%B' <hash> | rg '^Decision:'
 - **Choice:** `normalizeDashboard()` coerces `profileSkills` to `[]` and pending proposal aliases; `buildProposalView()` drives workspace-card header, `advisor-notice` bridge text, before/after columns, and rationale lines. Go dashboard emits `profileSkills: []` not `null`.
 - **Why:** Reliable D12 preview in the UI regardless of empty skills or snake_case payload fields.
 - **Agent's role:** `advisor-proposal.ts`, advisor template/SCSS, `dashboard.go` + component specs.
-- **Commits:** _(this commit)_
+- **Commits:** `e9f21ca`
 - **Looking back:** Extends D12/D13 workspace patterns; accept/dismiss unchanged.
 
 ## Anything else
