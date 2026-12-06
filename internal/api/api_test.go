@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -62,6 +63,37 @@ func TestGapWaiveAPIRejected(t *testing.T) {
 	}
 	if _, ok := st.Waivers[learning.GraphKey(221)]; ok {
 		t.Fatal("API waiver should not persist")
+	}
+}
+
+func TestAdvisorRequestSimulateFailure503(t *testing.T) {
+	apiApp := testAPIApp(t)
+	srv := httptest.NewServer(mountHandler(apiApp))
+	t.Cleanup(srv.Close)
+	apiApp.AdvisorSimulateV1Base = srv.URL + "/v1"
+
+	rr := postJSONAt(t, srv.URL, http.MethodPost, "/api/v1/advisor/request", `{"simulateFailure":true}`)
+	if rr.StatusCode != http.StatusServiceUnavailable {
+		t.Fatalf("simulate status %d %s", rr.StatusCode, rr.Body)
+	}
+	if !strings.Contains(rr.Body, "unchanged") {
+		t.Fatalf("expected path unchanged message %s", rr.Body)
+	}
+	st, err := apiApp.Service.Store.LoadDashboard(context.Background(), apiApp.ProfileID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.PendingProposal != nil {
+		t.Fatal("simulate failure should not save a proposal")
+	}
+}
+
+func TestAdvisorRequestSuccess(t *testing.T) {
+	handler, apiApp := testAPI(t)
+	apiApp.AdvisorSimulateV1Base = "http://127.0.0.1:0/v1"
+	rr := postJSON(t, handler, http.MethodPost, "/api/v1/advisor/request", `{}`)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status %d %s", rr.Code, rr.Body.String())
 	}
 }
 
@@ -282,6 +314,61 @@ func postJSON(t *testing.T, handler http.Handler, method, path, body string) *ht
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	return rec
+}
+
+type httpResponse struct {
+	StatusCode int
+	Body       string
+}
+
+func postJSONAt(t *testing.T, baseURL, method, path, body string) httpResponse {
+	t.Helper()
+	cookie, token := sessionAt(t, baseURL)
+	req, err := http.NewRequest(method, baseURL+path, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set(csrfHeader, token)
+	req.Header.Set("Cookie", cookie)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return httpResponse{StatusCode: resp.StatusCode, Body: string(data)}
+}
+
+func sessionAt(t *testing.T, baseURL string) (cookie string, token string) {
+	t.Helper()
+	resp, err := http.Get(baseURL + "/api/v1/session")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var env envelope
+	if err := json.Unmarshal(data, &env); err != nil {
+		t.Fatal(err)
+	}
+	m, _ := env.Data.(map[string]any)
+	token, _ = m["csrfToken"].(string)
+	for _, c := range resp.Cookies() {
+		if c.Name == sessionCookie {
+			cookie = c.Name + "=" + c.Value
+		}
+	}
+	if token == "" || cookie == "" {
+		t.Fatal("missing session")
+	}
+	return cookie, token
 }
 
 func seedInvalidAPIWaiver(t *testing.T, apiApp *app.API) {

@@ -112,11 +112,11 @@ export class ApiClient {
     ).then(() => undefined);
   }
 
-  requestAdvisor(): Promise<void> {
+  requestAdvisor(simulateFailure = false): Promise<void> {
     return this.fromHttp(
       this.http.post<ApiEnvelope<{ status: string }>>(
         `${environment.apiBase}/advisor/request`,
-        {},
+        { simulateFailure },
         { withCredentials: true },
       ),
     ).then(() => undefined);

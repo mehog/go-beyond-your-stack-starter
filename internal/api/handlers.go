@@ -160,8 +160,22 @@ func (s *Server) handleComplete(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "step-complete"})
 }
 
+type advisorRequestBody struct {
+	SimulateFailure bool `json:"simulateFailure"`
+}
+
 func (s *Server) handleAdvisorRequest(w http.ResponseWriter, r *http.Request) {
-	_, err := s.App.Service.RequestAdvice(r.Context(), s.App.ProfileID)
+	var body advisorRequestBody
+	if err := decodeOptionalJSON(r, &body); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	_, err := s.App.Service.RequestAdvice(
+		r.Context(),
+		s.App.ProfileID,
+		body.SimulateFailure,
+		s.App.AdvisorSimulateV1Base,
+	)
 	if err != nil {
 		writeErr(w, http.StatusServiceUnavailable, app.AdvisorErrMessage(err))
 		return

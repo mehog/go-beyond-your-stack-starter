@@ -62,8 +62,9 @@ func main() {
 				Prereqs:  pg,
 				Advisor:  advisorImpl,
 			},
-			ProfileID:        profileID,
-			DemoResetEnabled: app.DemoResetEnabled(),
+			ProfileID:             profileID,
+			DemoResetEnabled:      app.DemoResetEnabled(),
+			AdvisorSimulateV1Base: "http://" + listenHost + ":" + listenPort + "/v1",
 		},
 		CSRF: csrf,
 	}

@@ -1,4 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -11,7 +12,7 @@ import { PlanErrorComponent } from '../../shared/plan-error.component';
 @Component({
   selector: 'app-advisor',
   standalone: true,
-  imports: [MatButtonModule, MatProgressSpinnerModule, PlanErrorComponent],
+  imports: [RouterLink, MatButtonModule, MatProgressSpinnerModule, PlanErrorComponent],
   templateUrl: './advisor.component.html',
   styleUrl: './advisor.component.scss',
 })
@@ -20,7 +21,8 @@ export class AdvisorComponent implements OnInit {
   private readonly snackBar = inject(MatSnackBar);
 
   readonly requesting = signal(false);
-  readonly lastError = signal<string | null>(null);
+  readonly advisoryUnavailable = signal(false);
+  readonly failureMessage = signal<string | null>(null);
 
   constructor(
     readonly dashboard: DashboardService,
@@ -45,17 +47,31 @@ export class AdvisorComponent implements OnInit {
   }
 
   request(): void {
-    this.requesting.set(true);
-    this.lastError.set(null);
+    this.beginRequest();
     this.api
-      .requestAdvisor()
+      .requestAdvisor(false)
       .then(() => this.dashboard.refresh())
       .then(() => this.snackBar.open('Advisor proposal ready', 'OK', { duration: 3000 }))
+      .catch((e: Error) => this.snackBar.open(e.message, 'Dismiss', { duration: 6000 }))
+      .finally(() => this.requesting.set(false));
+  }
+
+  simulateFailure(): void {
+    this.beginRequest();
+    this.api
+      .requestAdvisor(true)
+      .then(() => this.dashboard.refresh())
       .catch((e: Error) => {
-        this.lastError.set(e.message);
-        this.snackBar.open(e.message, 'Dismiss', { duration: 6000 });
+        this.advisoryUnavailable.set(true);
+        this.failureMessage.set(e.message);
       })
       .finally(() => this.requesting.set(false));
+  }
+
+  private beginRequest(): void {
+    this.requesting.set(true);
+    this.advisoryUnavailable.set(false);
+    this.failureMessage.set(null);
   }
 
   accept(proposalId: number): void {

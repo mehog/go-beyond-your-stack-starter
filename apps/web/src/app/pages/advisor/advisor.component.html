@@ -15,10 +15,27 @@
         <div class="stack">
           @if (requesting()) {
             <section class="workspace-card">
+              <header class="workspace-card-head"><h2>Reviewing your path</h2></header>
               <div class="workspace-card-body">
                 <div class="loading-row">
                   <mat-spinner diameter="36"></mat-spinner>
                   <p class="muted" role="status">Checking the remaining steps against your goal and experience…</p>
+                </div>
+              </div>
+            </section>
+          } @else if (advisoryUnavailable()) {
+            <section class="workspace-card">
+              <header class="workspace-card-head"><h2>Advice is temporarily unavailable</h2></header>
+              <div class="workspace-card-body">
+                <p class="advisor-notice" role="alert">
+                  The request failed. You can continue with your current path or try again.
+                  @if (failureMessage(); as msg) {
+                    <span class="advisor-notice-detail">{{ msg }}</span>
+                  }
+                </p>
+                <div class="actions">
+                  <button mat-flat-button color="primary" type="button" (click)="request()">Try again</button>
+                  <a mat-stroked-button routerLink="/path">Continue learning</a>
                 </div>
               </div>
             </section>
@@ -67,20 +84,22 @@
             </section>
           } @else {
             <section class="workspace-card">
+              <header class="workspace-card-head"><h2>Review your remaining steps</h2></header>
               <div class="workspace-card-body">
                 <p class="muted">
                   Ask for a suggestion based on your goal, experience, and remaining steps.
                 </p>
-                <button
-                  mat-flat-button
-                  color="primary"
-                  type="button"
-                  style="margin-top: 0.75rem"
-                  [disabled]="requesting()"
-                  (click)="request()"
-                >
-                  Request advice
-                </button>
+                <div class="actions">
+                  <button
+                    mat-flat-button
+                    color="primary"
+                    type="button"
+                    [disabled]="requesting()"
+                    (click)="request()"
+                  >
+                    Request advice
+                  </button>
+                </div>
               </div>
             </section>
           }
@@ -99,6 +118,21 @@
                 <span>Daily budget</span>
                 <span class="small muted">{{ d.profile.dailyBudgetMinutes }} min</span>
               </div>
+            </div>
+          </section>
+          <section class="workspace-card">
+            <header class="workspace-card-head"><h2>Demo controls</h2></header>
+            <div class="workspace-card-body">
+              <p class="muted small">Exercise the real HTTP advisor client against a local 503 response.</p>
+              <button
+                mat-stroked-button
+                type="button"
+                class="simulate-fail-btn"
+                [disabled]="requesting()"
+                (click)="simulateFailure()"
+              >
+                Simulate request failure
+              </button>
             </div>
           </section>
         </div>

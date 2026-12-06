@@ -33,7 +33,7 @@
         <section class="workspace-card">
           <header class="workspace-card-head"><h2>Your steps</h2></header>
           @if (d.path.length) {
-            <div class="workspace-card-body">
+            <div class="workspace-card-body path-steps-card-body">
             <ol class="path-steps">
               @for (step of d.path; track step.skillKey; let i = $index) {
                 <li

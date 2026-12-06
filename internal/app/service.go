@@ -3,8 +3,10 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/mehog/go-beyond-your-stack/internal/advisor"
 	"github.com/mehog/go-beyond-your-stack/internal/learning"
@@ -92,13 +94,34 @@ func (s *Service) AllowedGraphIDs(res learning.PlanResult) map[int64]struct{} {
 	return out
 }
 
-func (s *Service) RequestAdvice(ctx context.Context, profileID int64) (advisor.ProposalPayload, error) {
+func (s *Service) RequestAdvice(ctx context.Context, profileID int64, simulateFailure bool, simulateV1Base string) (advisor.ProposalPayload, error) {
 	st, res, err := s.PlanForProfile(ctx, profileID)
 	if err != nil {
 		return advisor.ProposalPayload{}, err
 	}
 	keys := KeysFromSteps(res.Path)
 	legal := s.legalReordersForPath(keys)
+
+	if simulateFailure {
+		base := strings.TrimSpace(simulateV1Base)
+		if base == "" {
+			return advisor.ProposalPayload{}, errors.New("advisor simulate failure is not configured")
+		}
+		req := advisor.Request{
+			ProfileSummary: s.ProfileSummary(st),
+			GoalText:       st.Profile.GoalText,
+			Path:           res.Path,
+			Gap:            res.Gap,
+			LegalReorders:  legalReordersDTO(legal, s.graphName),
+		}
+		failAdvisor := advisor.NewHTTPAdvisor(advisor.HTTPConfig{
+			BaseURL: base,
+			Model:   "demo",
+			Timeout: 3 * time.Second,
+		})
+		_, err := failAdvisor.Advise(ctx, req)
+		return advisor.ProposalPayload{}, err
+	}
 
 	var payload advisor.ProposalPayload
 	if len(legal) == 0 {

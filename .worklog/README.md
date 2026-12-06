@@ -82,7 +82,7 @@
 - **Why:** Shows production adapter behavior without depending on an outage.
 - **Agent's role:** `internal/advisor` + handler tests.
 - **Commits:** `7e452e0`
-- **Looking back:** Reorder proposals constrained to legal moves with preview and stale-path guard (D12); could add retry backoff in UI.
+- **Looking back:** Reorder proposals constrained to legal moves with preview and stale-path guard (D12). SPA can trigger the same HTTP 503 path via `simulateFailure` without changing `ADVISOR_MODE` (D15). Could add retry backoff for normal request errors in UI.
 
 ### D7. Pivot from SSR to Angular + JSON API
 
@@ -166,7 +166,7 @@
 - **Why:** Match demo narrative and information architecture without abandoning Material forms, dialogs, and lists.
 - **Agent's role:** Angular layout/pages/styles; `shell.component.spec.ts` for route title and breakpoint drawer behavior.
 - **Commits:** `ba576f6`
-- **Looking back:** Shell padding and nav label contrast tuned after first pass. Rendering outage was eager route-title lookup before child snapshot existed—not an API failure.
+- **Looking back:** Shell padding and nav label contrast tuned after first pass. Rendering outage was eager route-title lookup before child snapshot existed—not an API failure. Logout and demo reset removed from sidenav footer (account menu only); Advisor hosts simulate-failure demo control (D15).
 
 ### D14. Dashboard and gap API parity for the redesign
 
@@ -180,12 +180,24 @@
 - **Commits:** `ba576f6`
 - **Looking back:** Extends D3 and D5. Existing DBs may need demo reset after migrations; duplicate custom vs graph skill rows in UI is a known hardening follow-up.
 
+### D15. In-app advisor failure simulation and recovery UX
+
+- **When:** post-D13 iteration
+- **Area:** agent feature / UI / API
+- **Context:** D6’s `ADVISOR_MODE=demo_fail` proves 503 handling but requires restarting the server. Judges need a one-click failure from the Advisor page while keeping the normal advisor mode for success paths. Failures must not persist partial proposals.
+- **Options considered:** client-only fake error; env-only `demo_fail`; server flag on `POST /advisor/request` that calls the real HTTP client against the local `/v1` 503 stub.
+- **Choice:** Optional `simulateFailure` on `POST /api/v1/advisor/request`; `AdvisorSimulateV1Base` points at the process-local OpenAI-compatible root. On simulate, run `HTTPAdvisor.Advise` and return **503** with `AdvisorErrMessage` (path unchanged, no `advisor_proposals` row). Angular “Demo controls” button calls `requestAdvisor(true)` and shows a dedicated unavailable state with retry and link to Path. Integration test `TestAdvisorRequestSimulateFailure503`.
+- **Why:** Demonstrates real adapter failure and safe degradation from the product UI, not only from env docs.
+- **Agent's role:** `service.go`, `handlers.go`, `json.go`, `cmd/server/main.go`, `api_test.go`, advisor component + `api-client.service.ts`.
+- **Commits:** (pending)
+- **Looking back:** Extends D6; normal “Request advice” errors still snackbar-only—only simulate drives the full unavailable card. Could unify later.
+
 ## Anything else
 
 Known limitation: single demo profile in the UI (schema supports more). Planner time estimates use fixed hours per level step, documented in `internal/learning/level.go`.
 
 Dev ergonomics: `npm run dev:api` sources `.env`; `go run ./cmd/server` loads `.env` via `cmd/server/dotenv.go` when present (see `.env.example`).
 
-Gap UI: sections for below target, at target, skipped (waived), and goal requirements; waive/restore wired to API. Path lists steps with embedded tasks and next-step row styling. Progress shows plan history strings plus structural diff. Advisor uses redesigned workspace cards and D12 preview fields.
+Gap UI: sections for below target, at target, skipped (waived), and goal requirements; waive/restore wired to API. Path lists steps with embedded tasks; next-step row uses background highlight only (inset accent removed). Progress shows plan history strings plus structural diff. Advisor uses redesigned workspace cards, D12 preview fields, and D15 failure recovery.
 
-Shell regression tests use a stub `BreakpointObserver` (headless Karma can still disconnect in some environments).
+`POST /advisor/request` body may be omitted thanks to `decodeOptionalJSON`. Shell regression tests use a stub `BreakpointObserver` (headless Karma can still disconnect in some environments).

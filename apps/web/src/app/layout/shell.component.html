@@ -22,14 +22,6 @@
         </a>
       }
     </mat-nav-list>
-    <div class="sidenav-footer">
-      <button mat-stroked-button type="button" class="footer-btn" (click)="logout()">Log out</button>
-      @if (metaService.meta()?.demoResetEnabled) {
-        <button mat-stroked-button type="button" class="footer-btn" (click)="confirmReset()">
-          Reset demo data
-        </button>
-      }
-    </div>
   </mat-sidenav>
 
   <mat-sidenav-content class="shell-main">

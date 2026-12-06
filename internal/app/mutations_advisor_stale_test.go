@@ -90,7 +90,7 @@ func TestRequestAdviceNoLegalMovesPayload(t *testing.T) {
 		Prereqs:  pg,
 		Advisor:  &advisor.StaticAdvisor{},
 	}
-	payload, err := svc.RequestAdvice(context.Background(), id)
+	payload, err := svc.RequestAdvice(context.Background(), id, false, "")
 	if err != nil {
 		t.Fatal(err)
 	}
