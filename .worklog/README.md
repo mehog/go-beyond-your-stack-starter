@@ -280,7 +280,7 @@ git log -1 --format='%B' <hash> | rg '^Decision:'
 - **Choice:** Cheap rule checks first (length, letters, real words, no URLs/code), then one OpenAI Decisions request: predicate `is_learning_goal`, choice `goal_type` (role / project / new_stack / other), score `specificity`. Fixed thresholds map answers to ok / vague / rejected / mismatch with server-written messages. Behind an `advisor.Decider` interface (`DECISIONS_PROVIDER`). Results cached in `goal_validations` by hash of goal type + normalised text. `POST /api/v1/goal/validate`; `/graph/suggest` and AI-graph profile goal edits enforce it server-side (422). Backend errors fail closed (503).
 - **Why:** Typed answers with probabilities are cheaper and easier to threshold than parsing free-form LLM output. Jev's API, data-retention terms and operator were undocumented at decision time.
 - **Agent's role:** Claude Code: `internal/advisor/decide.go`, `internal/app/goal_validate.go`, store table, handlers, welcome step UI, tests with a fake decider.
-- **Commits:** (this commit)
+- **Commits:** `d20dbe8`
 - **Looking back:** Thresholds are starting values to tune on labelled examples. Decisions has no explanation field, so messages are fixed per outcome. A `JevDecider` can slot in once Jev publishes API docs and data terms. Welcome now commits the AI graph before saving the profile, so the validated goal text is stored instead of being replaced by the template sentence. The Decisions API requires `instructions` on every question, score included.
 
 ## Anything else
