@@ -39,8 +39,27 @@ func (s *Server) handleGraphCommit(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "graph-committed"})
 }
 
+func (s *Server) handleGoalValidate(w http.ResponseWriter, r *http.Request) {
+	var body app.GoalValidateInput
+	if err := decodeJSON(r, &body); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	res, err := s.App.ValidateGoal(r.Context(), body)
+	if err != nil {
+		writeGraphErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
 func writeGraphErr(w http.ResponseWriter, err error) {
+	var rejected *app.GoalRejectedError
 	switch {
+	case errors.As(err, &rejected):
+		writeErr(w, http.StatusUnprocessableEntity, rejected.Result.Message)
+	case errors.Is(err, app.ErrGoalValidationUnavailable):
+		writeErr(w, http.StatusServiceUnavailable, app.ErrGoalValidationUnavailable.Error())
 	case errors.Is(err, app.ErrGraphFeatureDisabled):
 		writeErr(w, http.StatusForbidden, err.Error())
 	case errors.Is(err, advisor.ErrGraphLLMNotConfigured):

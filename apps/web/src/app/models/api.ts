@@ -109,6 +109,16 @@ export interface GraphSuggestInput {
   goalText: string;
 }
 
+export interface GoalValidation {
+  valid: boolean;
+  status: 'ok' | 'vague' | 'rejected' | 'mismatch';
+  reason?: string;
+  message: string;
+  detectedGoalType?: string;
+  suggestedGoalType?: string;
+  source: 'rules' | 'decisions' | 'cache';
+}
+
 export interface GraphSkillDTO {
   name: string;
   targetLevel: string;

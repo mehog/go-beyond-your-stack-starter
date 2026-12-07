@@ -63,6 +63,7 @@ func main() {
 			},
 			DemoResetEnabled:      app.DemoResetEnabled(),
 			AdvisorSimulateV1Base: "http://" + listenHost + ":" + listenPort + "/v1",
+			Decider:               app.DeciderFromEnv(),
 		},
 		CSRF: csrf,
 	}

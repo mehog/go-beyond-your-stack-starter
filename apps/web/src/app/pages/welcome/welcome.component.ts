@@ -15,7 +15,7 @@ import {
   ONBOARDING_PROJECT_ONLY_HINT,
 } from '../../core/demo-goal';
 import { MetaService } from '../../core/meta.service';
-import { GraphClaimDTO, GraphDraft, ProfileUpdate } from '../../models/api';
+import { GoalValidation, GraphClaimDTO, GraphDraft, ProfileUpdate } from '../../models/api';
 
 const QUIZ_STEPS_LEGACY = 6;
 const QUIZ_STEPS_AI = 7;
@@ -57,6 +57,13 @@ export class WelcomeComponent implements OnInit {
   readonly graphSuggestError = signal('');
   readonly claimedSkills = signal<ClaimedSkill[]>([]);
   readonly pendingProfileId = signal<number | null>(null);
+
+  /** Result of the last goal check (AI graph mode only). */
+  readonly goalCheck = signal<GoalValidation | null>(null);
+  readonly goalChecking = signal(false);
+  readonly goalCheckError = signal('');
+  /** Text the user already saw a "vague" hint for; a second Continue accepts it. */
+  private vagueAcknowledgedFor = '';
 
   readonly freeSkillName = this.fb.nonNullable.control('');
   readonly freeSkillLevel = this.fb.nonNullable.control('working');
@@ -145,6 +152,7 @@ export class WelcomeComponent implements OnInit {
       return;
     }
     this.goalType = value;
+    this.clearGoalCheck();
     this.step.set(3);
   }
 
@@ -194,15 +202,59 @@ export class WelcomeComponent implements OnInit {
   }
 
   continueGoalText(): void {
-    if (this.goalTextForm.invalid) {
+    if (this.goalTextForm.invalid || this.goalChecking()) {
       return;
     }
     if (this.aiPoweredGraph()) {
-      this.step.set(5);
-      void this.loadGraphSuggest();
+      void this.checkGoalThenContinue();
       return;
     }
     this.step.set(5);
+  }
+
+  /** Validates goal text on the server; only a valid goal moves on to skill suggestions. */
+  async checkGoalThenContinue(): Promise<void> {
+    const goalText = this.goalTextForm.getRawValue().goalText.trim();
+    this.goalChecking.set(true);
+    this.goalCheckError.set('');
+    try {
+      const res = await this.api.validateGoal({ goalType: this.goalType, goalText });
+      this.goalCheck.set(res);
+      if (!res.valid) {
+        return;
+      }
+      if (res.status === 'vague' && this.vagueAcknowledgedFor !== goalText) {
+        this.vagueAcknowledgedFor = goalText;
+        return;
+      }
+      this.goalCheck.set(null);
+      this.step.set(5);
+      void this.loadGraphSuggest();
+    } catch (e: unknown) {
+      this.goalCheck.set(null);
+      this.goalCheckError.set((e as Error).message || 'Could not check your goal. Please try again.');
+    } finally {
+      this.goalChecking.set(false);
+    }
+  }
+
+  /** Accepts the goal type the checker detected and re-checks the same text. */
+  switchGoalType(value: string): void {
+    this.goalType = value;
+    this.goalCheck.set(null);
+    void this.checkGoalThenContinue();
+  }
+
+  clearGoalCheck(): void {
+    if (this.goalCheck() || this.goalCheckError()) {
+      this.goalCheck.set(null);
+      this.goalCheckError.set('');
+    }
+  }
+
+  goalTypeLabelFor(value: string | undefined): string {
+    const gt = this.meta.meta()?.goalTypes?.find((g) => g.value === value);
+    return gt?.label ?? value ?? '';
   }
 
   continueSkills(): void {
@@ -317,7 +369,8 @@ export class WelcomeComponent implements OnInit {
       applyGoalTemplate: !this.aiPoweredGraph(),
     };
     const finishWithProfile = async (profileId: number) => {
-      await this.api.updateProfile(profile, profileId);
+      // AI graph first: it marks the profile as AI-graph, so the profile save below
+      // keeps the user's (already validated) goal text instead of the template sentence.
       if (this.aiPoweredGraph()) {
         const draft = this.graphDraft();
         if (!draft) {
@@ -337,6 +390,7 @@ export class WelcomeComponent implements OnInit {
           profileId,
         );
       }
+      await this.api.updateProfile(profile, profileId);
       this.account.save({ email, profileId });
       await this.router.navigate(['/']);
     };

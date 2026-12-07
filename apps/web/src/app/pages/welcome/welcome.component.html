@@ -119,17 +119,45 @@
                 matInput
                 formControlName="goalText"
                 [placeholder]="goalPlaceholder()"
+                (input)="clearGoalCheck()"
               />
             </mat-form-field>
+            @if (goalCheck(); as check) {
+              @if (check.status === 'vague') {
+                <p class="hint" role="status">{{ check.message }} Press Continue again to keep it.</p>
+              } @else if (!check.valid) {
+                <p class="error" role="alert">{{ check.message }}</p>
+                @if (check.status === 'mismatch' && check.suggestedGoalType) {
+                  <div class="footer-actions">
+                    <button
+                      mat-stroked-button
+                      type="button"
+                      (click)="switchGoalType(check.suggestedGoalType)"
+                    >
+                      Switch to {{ goalTypeLabelFor(check.suggestedGoalType) }}
+                    </button>
+                  </div>
+                }
+              }
+            }
+            @if (goalCheckError()) {
+              <p class="error" role="alert">{{ goalCheckError() }}</p>
+            }
             <div class="footer-actions">
               <button
                 mat-flat-button
                 color="primary"
                 type="submit"
                 class="cta"
-                [disabled]="goalTextForm.invalid"
+                [disabled]="goalTextForm.invalid || goalChecking()"
               >
-                Continue
+                @if (goalChecking()) {
+                  Checking…
+                } @else if (goalCheckError()) {
+                  Try again
+                } @else {
+                  Continue
+                }
               </button>
             </div>
           </form>

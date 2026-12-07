@@ -8,6 +8,7 @@ import {
   Dashboard,
   Meta,
   GraphCommitBody,
+  GoalValidation,
   GraphDraft,
   GraphSuggestInput,
   ProfileSkillUpdate,
@@ -73,6 +74,14 @@ export class ApiClient {
         headers,
       }),
     ).then(() => undefined);
+  }
+
+  validateGoal(body: GraphSuggestInput): Promise<GoalValidation> {
+    return this.fromHttp(
+      this.http.post<ApiEnvelope<GoalValidation>>(`${environment.apiBase}/goal/validate`, body, {
+        withCredentials: true,
+      }),
+    );
   }
 
   suggestGraph(body: GraphSuggestInput): Promise<GraphDraft> {

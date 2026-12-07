@@ -1,6 +1,6 @@
 # Agent configuration
 
-This project was built with Cursor Agent (Composer) using this repository’s instructions and the Proxify starter kit.
+This project was built with Cursor Agent (Composer) using this repository’s instructions and the Proxify starter kit. From D20 onward, Claude Code (Claude Opus) is also used.
 
 ## Conventions for agents
 

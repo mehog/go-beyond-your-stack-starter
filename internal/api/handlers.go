@@ -45,6 +45,11 @@ func (s *Server) handleProfileUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.App.UpdateProfile(r.Context(), profileID, body); err != nil {
+		var rejected *app.GoalRejectedError
+		if errors.As(err, &rejected) || errors.Is(err, app.ErrGoalValidationUnavailable) {
+			writeGraphErr(w, err)
+			return
+		}
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}

@@ -76,6 +76,9 @@ func (a *API) SuggestGraph(ctx context.Context, in GraphSuggestInput) (GraphDraf
 	if goalText == "" {
 		return GraphDraftDTO{}, errors.New("goal text required")
 	}
+	if err := a.requireValidGoal(ctx, goalType, goalText); err != nil {
+		return GraphDraftDTO{}, err
+	}
 	raw, err := a.graphSuggester().Suggest(ctx, goalType, goalText)
 	if err != nil {
 		return GraphDraftDTO{}, err

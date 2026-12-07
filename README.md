@@ -44,6 +44,9 @@ Open [http://localhost:4200](http://localhost:4200) — the dev server **proxies
 | `LLM_MODEL` | `gpt-4o-mini` | Chat model name |
 | `LLM_API_KEY` | (env only) | Never commit |
 | `DEMO_RESET` | on | Set `0` to disable `POST /api/v1/demo/reset` |
+| `AI_POWERED_GRAPH` | off | Per-profile AI skill graph in onboarding |
+| `DECISIONS_PROVIDER` | `openai` | Goal-text check when `AI_POWERED_GRAPH` is on: `openai` (Decisions API) or `off` (rule checks only) |
+| `DECISIONS_MODEL` | `gpt-6-luna` | Decisions model; `DECISIONS_BASE_URL`, `DECISIONS_API_KEY` (falls back to `LLM_API_KEY`) |
 
 **Advisor demos**
 

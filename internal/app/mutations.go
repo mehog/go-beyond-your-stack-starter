@@ -48,9 +48,15 @@ func (a *API) UpdateProfile(ctx context.Context, profileID int64, in ProfileUpda
 		return errors.New("invalid goal type")
 	}
 	stBefore, _ := a.Service.LoadProfileState(ctx, profileID)
-	if !AIGoalEnabled() && !(AIPoweredGraph() && stBefore != nil && stBefore.Profile.UseAIGraph) {
+	templated := !AIGoalEnabled() && !(AIPoweredGraph() && stBefore != nil && stBefore.Profile.UseAIGraph)
+	if templated {
 		if text, ok := learning.GoalTemplateText(p.GoalType); ok {
 			p.GoalText = text
+		}
+	}
+	if AIPoweredGraph() && !templated && goalChanged(stBefore, p) {
+		if err := a.requireValidGoal(ctx, p.GoalType, p.GoalText); err != nil {
+			return err
 		}
 	}
 	if err := a.Service.Store.UpdateProfile(ctx, p); err != nil {
@@ -325,4 +331,13 @@ func (a *API) RejectAdvisor(ctx context.Context, profileID int64, proposalID int
 	_ = profileID
 	_, err := a.Service.Store.ResolveProposal(ctx, proposalID, "rejected")
 	return err
+}
+
+// goalChanged reports whether free-text goal or type differs from the stored profile.
+func goalChanged(before *store.DashboardState, p store.Profile) bool {
+	if before == nil {
+		return true
+	}
+	return before.Profile.GoalType != p.GoalType ||
+		strings.TrimSpace(before.Profile.GoalText) != p.GoalText
 }
