@@ -6,6 +6,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ApiClient } from '../../core/api-client.service';
 import { DashboardService } from '../../core/dashboard.service';
+import { MetaService } from '../../core/meta.service';
 import { Dashboard, PathStep } from '../../models/api';
 import { PlanErrorComponent } from '../../shared/plan-error.component';
 
@@ -25,11 +26,18 @@ import { PlanErrorComponent } from '../../shared/plan-error.component';
 export class PathComponent implements OnInit {
   private readonly api = inject(ApiClient);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly meta = inject(MetaService);
 
   constructor(readonly dashboard: DashboardService) {}
 
   ngOnInit(): void {
+    void this.meta.init();
     void this.dashboard.refresh();
+  }
+
+  /** "Start learning" is only offered for AI skill graph profiles with the flag on. */
+  learningEnabled(d: Dashboard): boolean {
+    return (this.meta.meta()?.aiPoweredGraph ?? false) && (d.profile.useAiGraph ?? false);
   }
 
   completedCount(d: Dashboard): number {

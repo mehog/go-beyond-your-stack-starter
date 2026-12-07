@@ -65,3 +65,16 @@ func TestGraphSuggestRejectsOffTopicGoal(t *testing.T) {
 		t.Fatalf("status %d %s", rr.Code, rr.Body.String())
 	}
 }
+
+func TestLearnForbiddenForTemplateProfile(t *testing.T) {
+	t.Setenv("AI_POWERED_GRAPH", "1")
+	handler, _, demoID := testAPI(t)
+	rr := getWithProfile(t, handler, demoID, "/api/v1/learn/g:52")
+	if rr.Code != http.StatusForbidden {
+		t.Fatalf("status %d %s", rr.Code, rr.Body.String())
+	}
+	gen := postJSON(t, handler, demoID, http.MethodPost, "/api/v1/learn/g:52/lessons/generate", ``)
+	if gen.Code != http.StatusForbidden {
+		t.Fatalf("generate status %d %s", gen.Code, gen.Body.String())
+	}
+}

@@ -1,0 +1,87 @@
+<div class="page">
+  <a mat-button routerLink="/path" class="back-link">
+    <mat-icon>arrow_back</mat-icon> Learning path
+  </a>
+
+  @if (loading() && !data()) {
+    <mat-spinner diameter="40"></mat-spinner>
+  } @else if (loadError()) {
+    <section class="workspace-card">
+      <div class="workspace-card-body">
+        <p class="error" role="alert">{{ loadError() }}</p>
+        <button mat-stroked-button type="button" (click)="load()">Retry</button>
+      </div>
+    </section>
+  }
+  @if (!loadError() && data(); as d) {
+    <div class="page-head">
+      <div>
+        <h1>{{ d.step.name }}</h1>
+        <p class="sub">
+          {{ d.step.currentLevel }} → {{ d.step.targetLevel }} · {{ d.step.minutes }} min on your path
+        </p>
+      </div>
+    </div>
+
+    @if (d.step.task) {
+      <section class="workspace-card">
+        <header class="workspace-card-head"><h2>Practice task</h2></header>
+        <div class="workspace-card-body">
+          <p>{{ d.step.task }}</p>
+        </div>
+      </section>
+    }
+
+    <section class="workspace-card lessons-card">
+      <header class="workspace-card-head lessons-head">
+        <h2>Lessons</h2>
+        @if (d.lessons.length && !generating()) {
+          <button mat-button type="button" (click)="generate(true)">
+            <mat-icon>refresh</mat-icon> Regenerate
+          </button>
+        }
+      </header>
+      <div class="workspace-card-body">
+        @if (generating()) {
+          <div class="generating" role="status">
+            <mat-spinner diameter="28"></mat-spinner>
+            <span>Writing lessons for {{ d.step.name }}… this can take up to a minute.</span>
+          </div>
+        } @else if (!d.lessons.length) {
+          <p class="muted">
+            Generate a short set of lessons that take you from
+            <strong>{{ d.step.currentLevel }}</strong> to <strong>{{ d.step.targetLevel }}</strong>,
+            tailored to your goal.
+          </p>
+          <button mat-flat-button color="primary" type="button" (click)="generate()">
+            <mat-icon>auto_awesome</mat-icon> Generate lessons
+          </button>
+        }
+
+        @if (generateError()) {
+          <p class="error" role="alert">{{ generateError() }}</p>
+        } @else if (d.lessonSet?.error && !generating()) {
+          <p class="error" role="alert">{{ d.lessonSet!.error }}</p>
+        }
+
+        @if (d.lessons.length && !generating()) {
+          <p class="small muted">{{ d.lessons.length }} lessons · about {{ totalMinutes() }} min</p>
+          <mat-accordion multi>
+            @for (lesson of d.lessons; track lesson.id) {
+              <mat-expansion-panel>
+                <mat-expansion-panel-header>
+                  <mat-panel-title>{{ lesson.ordinal }}. {{ lesson.title }}</mat-panel-title>
+                  <mat-panel-description>{{ lesson.estMinutes }} min</mat-panel-description>
+                </mat-expansion-panel-header>
+                @if (lesson.summary) {
+                  <p class="lesson-summary">{{ lesson.summary }}</p>
+                }
+                <div class="lesson-body" [innerHTML]="lessonHtml(lesson)"></div>
+              </mat-expansion-panel>
+            }
+          </mat-accordion>
+        }
+      </div>
+    </section>
+  }
+</div>

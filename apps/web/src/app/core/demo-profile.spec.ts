@@ -15,6 +15,8 @@ describe('showDemoFeatures', () => {
     graphPicks: [],
     graphSkills: [],
     demoResetEnabled: true,
+    aiGoalEnabled: false,
+    aiPoweredGraph: false,
     goalTypes: [],
   };
   const metaOff: Meta = { ...metaOn, demoResetEnabled: false };

@@ -283,6 +283,18 @@ git log -1 --format='%B' <hash> | rg '^Decision:'
 - **Commits:** `d20dbe8`
 - **Looking back:** Thresholds are starting values to tune on labelled examples. Decisions has no explanation field, so messages are fixed per outcome. A `JevDecider` can slot in once Jev publishes API docs and data terms. Welcome now commits the AI graph before saving the profile, so the validated goal text is stored instead of being replaced by the template sentence. The Decisions API requires `instructions` on every question, score included.
 
+### D21. AI-generated lessons per path step
+
+- **When:** post-D20 iteration
+- **Area:** agent feature / data / UI
+- **Context:** AI-graph users had a path of skills but nothing to learn from inside the app. Generation is slow (~20–60s) and model output can be malformed.
+- **Options considered:** generate lessons for the whole path at once; generate per step on demand; stream lessons one by one.
+- **Choice:** On-demand per step. `lesson_sets` (one per profile + skill key, status generating / ready / failed) and `lessons`. `POST /learn/{skillKey}/lessons/generate` claims the set (409 if running or already done without `replace`; stuck runs expire after 180s), calls chat completions with JSON output, validates 2–8 lessons (title, 200–12,000 character Markdown body, no `<script>`, minutes clamped 5–60), then saves in one transaction. A failed run saves nothing and keeps earlier lessons. Gated on the flag and `profiles.use_ai_graph` (403). The handler extends its write deadline past the server's 30s `WriteTimeout`. The Angular page renders lesson Markdown with a small escape-first renderer instead of adding a dependency.
+- **Why:** Per step keeps each call small and cheap, and users only pay for steps they open. Validation before an atomic save means a bad model response never leaves half a lesson set.
+- **Agent's role:** Claude Code: `internal/advisor/lessons.go` (shared `chatJSON`), `internal/store/lessons.go`, `internal/app/learn.go`, `handlers_learn.go`, Angular learn page, path buttons, Markdown renderer, tests with a fake generator.
+- **Commits:** (this commit)
+- **Looking back:** Generation is synchronous; a background job with polling would survive page reloads better. Not yet rate limited (planned for Phase 4).
+
 ## Anything else
 
 Decisions from D7 onward use “post-Dn iteration” in **When** because work continued after the official five-day hackathon window; the decisions and commit links are unchanged.

@@ -49,6 +49,9 @@ func (s *Store) migrate() error {
 			after_custom_id INTEGER NOT NULL REFERENCES custom_skills(id) ON DELETE CASCADE,
 			PRIMARY KEY (profile_id, before_custom_id, after_custom_id)
 		)`)
+	if _, err := s.db.Exec(lessonsSchema); err != nil {
+		return fmt.Errorf("migrate lessons: %w", err)
+	}
 	if _, err := s.db.Exec(goalValidationsSchema); err != nil {
 		return fmt.Errorf("migrate goal_validations: %w", err)
 	}

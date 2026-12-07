@@ -1,0 +1,55 @@
+.back-link {
+  margin-bottom: 0.5rem;
+}
+
+.lessons-card {
+  margin-top: 1rem;
+}
+
+.lessons-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.generating {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+}
+
+.error {
+  color: #b3261e;
+}
+
+.lesson-summary {
+  font-style: italic;
+  margin-top: 0;
+}
+
+.lesson-body {
+  line-height: 1.6;
+
+  :is(h3, h4, h5, h6) {
+    margin: 1.1rem 0 0.4rem;
+  }
+
+  pre {
+    background: rgba(0, 0, 0, 0.05);
+    border-radius: 6px;
+    padding: 0.75rem 1rem;
+    overflow-x: auto;
+  }
+
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.9em;
+  }
+
+  :not(pre) > code {
+    background: rgba(0, 0, 0, 0.06);
+    border-radius: 4px;
+    padding: 0.05rem 0.3rem;
+  }
+}

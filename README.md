@@ -75,6 +75,8 @@ UI uses **Angular Material** (azure-blue theme): sidenav shell, cards, lists, fo
 
 **Extension:** `GET /api/v1/export/markdown` — path as Markdown.
 
+**AI lessons (`AI_POWERED_GRAPH=1`, AI-graph profiles only):** "Start learning" on each Learning path step opens `/path/:skillKey/learn`. `GET /api/v1/learn/{skillKey}` returns the step and stored lessons; `POST /api/v1/learn/{skillKey}/lessons/generate[?replace=1]` writes 2–8 lessons with the `LLM_*` model (409 while one is running or when lessons exist without `replace`). Lessons are stored in `lesson_sets` / `lessons`.
+
 **Stuck demo:** `POST /api/v1/demo/reset` (when enabled). Invalid gap waives are rejected before save; old bad rows in SQLite may still show a `planError` until reset.
 
 ## Production layout

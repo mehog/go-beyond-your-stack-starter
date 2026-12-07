@@ -10,4 +10,6 @@ type API struct {
 	AdvisorSimulateV1Base string
 	// Decider answers typed goal-check questions (OpenAI Decisions). Nil when DECISIONS_PROVIDER=off.
 	Decider advisor.Decider
+	// LessonGen generates lessons for path steps (AI graph profiles only).
+	LessonGen advisor.LessonGenerator
 }

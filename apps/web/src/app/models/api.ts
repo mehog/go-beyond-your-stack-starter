@@ -42,6 +42,29 @@ export interface PathStep {
   skipBlockedReason?: string;
 }
 
+export interface Lesson {
+  id: number;
+  ordinal: number;
+  title: string;
+  summary: string;
+  bodyMarkdown: string;
+  estMinutes: number;
+}
+
+export interface LessonSet {
+  status: 'generating' | 'ready' | 'failed';
+  error?: string;
+  model?: string;
+  updatedAt: string;
+}
+
+export interface LearnData {
+  step: PathStep;
+  goalText: string;
+  lessonSet: LessonSet | null;
+  lessons: Lesson[];
+}
+
 export interface PathDiff {
   added: string[];
   dropped: string[];

@@ -60,16 +60,26 @@
                     }
                     <span class="path-meta">{{ step.minutes }} min</span>
                   </div>
-                  @if (!step.completed) {
-                    <button
-                      mat-flat-button
-                      color="primary"
-                      type="button"
-                      (click)="complete(step)"
-                    >
-                      Mark done
-                    </button>
-                  }
+                  <div class="path-actions">
+                    @if (learningEnabled(d)) {
+                      <a
+                        mat-stroked-button
+                        [routerLink]="['/path', step.skillKey, 'learn']"
+                      >
+                        Start learning
+                      </a>
+                    }
+                    @if (!step.completed) {
+                      <button
+                        mat-flat-button
+                        color="primary"
+                        type="button"
+                        (click)="complete(step)"
+                      >
+                        Mark done
+                      </button>
+                    }
+                  </div>
                 </li>
               }
             </ol>

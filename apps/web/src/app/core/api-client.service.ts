@@ -9,6 +9,7 @@ import {
   Meta,
   GraphCommitBody,
   GoalValidation,
+  LearnData,
   GraphDraft,
   GraphSuggestInput,
   ProfileSkillUpdate,
@@ -136,6 +137,26 @@ export class ApiClient {
         { withCredentials: true },
       ),
     ).then(() => undefined);
+  }
+
+  getLearn(skillKey: string): Promise<LearnData> {
+    return this.fromHttp(
+      this.http.get<ApiEnvelope<LearnData>>(
+        `${environment.apiBase}/learn/${encodeURIComponent(skillKey)}`,
+        { withCredentials: true },
+      ),
+    );
+  }
+
+  generateLessons(skillKey: string, replace = false): Promise<LearnData> {
+    const q = replace ? '?replace=1' : '';
+    return this.fromHttp(
+      this.http.post<ApiEnvelope<LearnData>>(
+        `${environment.apiBase}/learn/${encodeURIComponent(skillKey)}/lessons/generate${q}`,
+        {},
+        { withCredentials: true },
+      ),
+    );
   }
 
   completeStep(skillKey: string): Promise<void> {
