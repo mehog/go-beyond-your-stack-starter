@@ -51,6 +51,21 @@ export interface Lesson {
   estMinutes: number;
 }
 
+export interface KnowledgeCheckSummary {
+  id: number;
+  lessonId: number;
+  kind: 'quiz' | 'flashcards';
+  createdAt: string;
+  attempts: number;
+  lastScore?: number;
+  lastTotal?: number;
+  bestScore?: number;
+}
+
+export interface KnowledgeCheck extends KnowledgeCheckSummary {
+  html: string;
+}
+
 export interface LessonSet {
   status: 'generating' | 'ready' | 'failed';
   error?: string;

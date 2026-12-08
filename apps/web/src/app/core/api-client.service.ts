@@ -10,6 +10,8 @@ import {
   GraphCommitBody,
   GoalValidation,
   LearnData,
+  KnowledgeCheck,
+  KnowledgeCheckSummary,
   GraphDraft,
   GraphSuggestInput,
   ProfileSkillUpdate,
@@ -154,6 +156,43 @@ export class ApiClient {
       this.http.post<ApiEnvelope<LearnData>>(
         `${environment.apiBase}/learn/${encodeURIComponent(skillKey)}/lessons/generate${q}`,
         {},
+        { withCredentials: true },
+      ),
+    );
+  }
+
+  listChecks(lessonId: number): Promise<KnowledgeCheckSummary[]> {
+    return this.fromHttp(
+      this.http.get<ApiEnvelope<KnowledgeCheckSummary[]>>(
+        `${environment.apiBase}/lessons/${lessonId}/checks`,
+        { withCredentials: true },
+      ),
+    );
+  }
+
+  createCheck(lessonId: number, kind: 'quiz' | 'flashcards'): Promise<KnowledgeCheck> {
+    return this.fromHttp(
+      this.http.post<ApiEnvelope<KnowledgeCheck>>(
+        `${environment.apiBase}/lessons/${lessonId}/checks`,
+        { kind },
+        { withCredentials: true },
+      ),
+    );
+  }
+
+  getCheck(checkId: number): Promise<KnowledgeCheck> {
+    return this.fromHttp(
+      this.http.get<ApiEnvelope<KnowledgeCheck>>(`${environment.apiBase}/checks/${checkId}`, {
+        withCredentials: true,
+      }),
+    );
+  }
+
+  recordCheckAttempt(checkId: number, score: number, total: number): Promise<KnowledgeCheckSummary> {
+    return this.fromHttp(
+      this.http.post<ApiEnvelope<KnowledgeCheckSummary>>(
+        `${environment.apiBase}/checks/${checkId}/attempts`,
+        { score, total },
         { withCredentials: true },
       ),
     );

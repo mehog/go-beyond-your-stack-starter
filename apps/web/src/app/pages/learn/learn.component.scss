@@ -53,3 +53,14 @@
     padding: 0.05rem 0.3rem;
   }
 }
+
+.lesson-actions {
+  margin-top: 1rem;
+  display: flex;
+  justify-content: flex-end;
+}
+
+mat-panel-description {
+  flex: 0 0 auto;
+  justify-content: flex-end;
+}

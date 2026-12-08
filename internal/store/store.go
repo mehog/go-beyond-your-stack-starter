@@ -52,6 +52,9 @@ func (s *Store) migrate() error {
 	if _, err := s.db.Exec(lessonsSchema); err != nil {
 		return fmt.Errorf("migrate lessons: %w", err)
 	}
+	if _, err := s.db.Exec(knowledgeChecksSchema); err != nil {
+		return fmt.Errorf("migrate knowledge_checks: %w", err)
+	}
 	if _, err := s.db.Exec(goalValidationsSchema); err != nil {
 		return fmt.Errorf("migrate goal_validations: %w", err)
 	}

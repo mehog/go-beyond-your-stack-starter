@@ -77,6 +77,11 @@
                   <p class="lesson-summary">{{ lesson.summary }}</p>
                 }
                 <div class="lesson-body" [innerHTML]="lessonHtml(lesson)"></div>
+                <div class="lesson-actions">
+                  <button mat-stroked-button type="button" (click)="checkKnowledge(lesson)">
+                    <mat-icon>psychology</mat-icon> Check your knowledge
+                  </button>
+                </div>
               </mat-expansion-panel>
             }
           </mat-accordion>

@@ -35,6 +35,10 @@ func (s *Server) Mount(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/goal/validate", s.handleGoalValidate)
 	mux.HandleFunc("GET /api/v1/learn/{skillKey}", s.handleLearnGet)
 	mux.HandleFunc("POST /api/v1/learn/{skillKey}/lessons/generate", s.handleLessonsGenerate)
+	mux.HandleFunc("GET /api/v1/lessons/{lessonId}/checks", s.handleChecksList)
+	mux.HandleFunc("POST /api/v1/lessons/{lessonId}/checks", s.handleCheckCreate)
+	mux.HandleFunc("GET /api/v1/checks/{checkId}", s.handleCheckGet)
+	mux.HandleFunc("POST /api/v1/checks/{checkId}/attempts", s.handleCheckAttempt)
 	mux.HandleFunc("POST /api/v1/graph/suggest", s.handleGraphSuggest)
 	mux.HandleFunc("POST /api/v1/graph/commit", s.handleGraphCommit)
 	mux.HandleFunc("GET /demo/advisor-fail", func(w http.ResponseWriter, r *http.Request) {

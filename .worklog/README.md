@@ -295,6 +295,18 @@ git log -1 --format='%B' <hash> | rg '^Decision:'
 - **Commits:** `70a83b8`
 - **Looking back:** Generation is synchronous; a background job with polling would survive page reloads better. Not yet rate limited (planned for Phase 4).
 
+### D22. AI-generated HTML knowledge checks in a sandboxed iframe
+
+- **When:** post-D21 iteration
+- **Area:** agent feature / security / UI
+- **Context:** Learners need a way to check a lesson. Letting the model generate the whole interactive widget (HTML + JS) gives varied quizzes and flashcards without a renderer per format, but it means running model-written code inside the app.
+- **Options considered:** model returns quiz JSON and a fixed template renders it; model returns full HTML shown in a sandboxed iframe; render generated HTML directly in the page.
+- **Choice:** Full HTML, never trusted. The server rejects (does not repair) output with absolute or protocol-relative URLs, external scripts, `link`/`iframe`/`form`/`object`/`base`, `@import`, non-`data:` CSS `url()`, network/storage APIs, dynamic imports and workers, `top`/`opener`/`parent` access, and navigation. It must call `gbysReport(score, total)`. One retry feeds the rejection reason back to the model. Accepted HTML gets an injected CSP (`default-src 'none'`, inline script/style only, `data:` images) and the `gbysReport` helper, then is stored in `knowledge_checks`. The SPA shows it in `<iframe sandbox="allow-scripts" [srcdoc]>` without `allow-same-origin`, so it runs in an opaque origin with no cookies, API or parent DOM access. The parent accepts `gbys-check-result` messages only when `event.source` is that iframe, validates the integers, and posts them to `/checks/{id}/attempts`.
+- **Why:** The sandbox and CSP are the security boundary; the server checks are defence in depth plus a quality gate. Users get varied widgets while the app keeps control of scores and storage.
+- **Agent's role:** Claude Code: `internal/advisor/checks.go`, `internal/app/checkhtml.go` and `checks.go`, store tables, handlers, Angular dialog, tests. Verified in a browser that a real generated quiz runs, its score is saved, and the parent cannot read the iframe document.
+- **Commits:** (this commit)
+- **Looking back:** In live runs `gpt-4o-mini` often skipped the score message until the injected `gbysReport` helper and the retry were added (then 6 of 6 passed first try). Widget quality varies: one quiz skipped answer feedback and showed a blank end screen. A Decisions-based quality check, or switching to JSON + a fixed template, are the next options. Regenerating lessons deletes their checks (cascade).
+
 ## Anything else
 
 Decisions from D7 onward use “post-Dn iteration” in **When** because work continued after the official five-day hackathon window; the decisions and commit links are unchanged.

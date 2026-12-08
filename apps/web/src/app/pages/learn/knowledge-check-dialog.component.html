@@ -1,0 +1,68 @@
+<h2 mat-dialog-title>Check your knowledge · {{ data.lesson.title }}</h2>
+<mat-dialog-content class="content">
+  @if (active(); as check) {
+    <div class="active-head">
+      <button mat-button type="button" (click)="backToList()">
+        <mat-icon>arrow_back</mat-icon> All checks
+      </button>
+      <span class="muted small">{{ kindLabel(check.kind) }}</span>
+      @if (lastResult(); as r) {
+        <span class="score" role="status">Score saved: {{ r.score }} / {{ r.total }}</span>
+      }
+    </div>
+    <iframe
+      #frame
+      class="check-frame"
+      title="Knowledge check"
+      sandbox="allow-scripts"
+      referrerpolicy="no-referrer"
+      [srcdoc]="activeHtml()"
+    ></iframe>
+  } @else {
+    <p class="muted">
+      Generate an interactive check based on this lesson. Your score is saved each time you finish.
+    </p>
+    <div class="kind-buttons">
+      <button mat-flat-button color="primary" type="button" [disabled]="!!generating()" (click)="generate('quiz')">
+        <mat-icon>quiz</mat-icon> Quiz
+      </button>
+      <button mat-flat-button color="primary" type="button" [disabled]="!!generating()" (click)="generate('flashcards')">
+        <mat-icon>style</mat-icon> Flashcards
+      </button>
+    </div>
+    @if (generating(); as kind) {
+      <div class="generating" role="status">
+        <mat-spinner diameter="24"></mat-spinner>
+        <span>Building your {{ kindLabel(kind).toLowerCase() }}… this can take up to a minute.</span>
+      </div>
+    }
+
+    @if (loadingList()) {
+      <mat-spinner diameter="24"></mat-spinner>
+    } @else if (checks().length) {
+      <h3 class="list-title">Previous checks</h3>
+      <ul class="check-list">
+        @for (c of checks(); track c.id) {
+          <li>
+            <span>
+              <strong>{{ kindLabel(c.kind) }}</strong>
+              <span class="muted small"> · {{ utc(c.createdAt) | date: 'medium' }}</span>
+              @if (c.lastScore !== undefined && c.lastTotal) {
+                <span class="small"> · last {{ c.lastScore }}/{{ c.lastTotal }}, best {{ c.bestScore }}</span>
+              } @else {
+                <span class="small muted"> · not taken yet</span>
+              }
+            </span>
+            <button mat-stroked-button type="button" [disabled]="opening()" (click)="open(c)">Open</button>
+          </li>
+        }
+      </ul>
+    }
+  }
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button mat-dialog-close type="button">Close</button>
+</mat-dialog-actions>

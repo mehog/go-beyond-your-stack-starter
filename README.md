@@ -77,6 +77,8 @@ UI uses **Angular Material** (azure-blue theme): sidenav shell, cards, lists, fo
 
 **AI lessons (`AI_POWERED_GRAPH=1`, AI-graph profiles only):** "Start learning" on each Learning path step opens `/path/:skillKey/learn`. `GET /api/v1/learn/{skillKey}` returns the step and stored lessons; `POST /api/v1/learn/{skillKey}/lessons/generate[?replace=1]` writes 2–8 lessons with the `LLM_*` model (409 while one is running or when lessons exist without `replace`). Lessons are stored in `lesson_sets` / `lessons`.
 
+**Knowledge checks (same gate):** "Check your knowledge" on a lesson generates a quiz or flashcards as one self-contained HTML page (`POST /api/v1/lessons/{id}/checks` with `{"kind":"quiz"|"flashcards"}`; `GET` lists them, `GET /api/v1/checks/{id}` returns the HTML). The server rejects HTML with URLs, external resources, network/storage APIs or parent/top access, retries once, and injects a strict CSP plus a `gbysReport(score, total)` helper. The SPA shows it in `<iframe sandbox="allow-scripts" srcdoc>` (no same-origin), accepts score messages only from that iframe, and stores them via `POST /api/v1/checks/{id}/attempts`. Tables: `knowledge_checks`, `knowledge_check_attempts`.
+
 **Stuck demo:** `POST /api/v1/demo/reset` (when enabled). Invalid gap waives are rejected before save; old bad rows in SQLite may still show a `planError` until reset.
 
 ## Production layout

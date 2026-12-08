@@ -12,4 +12,6 @@ type API struct {
 	Decider advisor.Decider
 	// LessonGen generates lessons for path steps (AI graph profiles only).
 	LessonGen advisor.LessonGenerator
+	// CheckGen generates HTML quizzes / flashcards for lessons.
+	CheckGen advisor.CheckGenerator
 }

@@ -65,6 +65,7 @@ func main() {
 			AdvisorSimulateV1Base: "http://" + listenHost + ":" + listenPort + "/v1",
 			Decider:               app.DeciderFromEnv(),
 			LessonGen:             app.LessonGeneratorFromEnv(),
+			CheckGen:              app.CheckGeneratorFromEnv(),
 		},
 		CSRF: csrf,
 	}

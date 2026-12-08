@@ -5,9 +5,11 @@ import { MatExpansionModule } from '@angular/material/expansion';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatDialog } from '@angular/material/dialog';
 import { ApiClient } from '../../core/api-client.service';
 import { LearnData, Lesson } from '../../models/api';
 import { renderMarkdown } from '../../shared/markdown';
+import { KnowledgeCheckDialogComponent } from './knowledge-check-dialog.component';
 
 @Component({
   selector: 'app-learn',
@@ -26,6 +28,7 @@ export class LearnComponent implements OnInit {
   private readonly api = inject(ApiClient);
   private readonly route = inject(ActivatedRoute);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly dialog = inject(MatDialog);
 
   readonly skillKey = signal('');
   readonly data = signal<LearnData | null>(null);
@@ -80,6 +83,14 @@ export class LearnComponent implements OnInit {
     } finally {
       this.generating.set(false);
     }
+  }
+
+  checkKnowledge(lesson: Lesson): void {
+    this.dialog.open(KnowledgeCheckDialogComponent, {
+      data: { lesson },
+      maxWidth: '95vw',
+      autoFocus: false,
+    });
   }
 
   lessonHtml(lesson: Lesson): string {
